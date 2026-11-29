@@ -222,6 +222,12 @@ impl Obj {
         self
     }
 
+    pub fn radius(&self, _: &Lvgl, r: raw::lv_coord_t) -> &Self {
+        // SAFETY: lock held; a live object
+        unsafe { raw::lv_obj_set_style_radius(self.p(), r, MAIN) };
+        self
+    }
+
     pub fn bg_opa(&self, _: &Lvgl, o: u8) -> &Self {
         // SAFETY: lock held; a live object
         unsafe { raw::lv_obj_set_style_bg_opa(self.p(), o, MAIN) };
