@@ -327,6 +327,74 @@ fn uncache(_: &Lvgl, img: &'static Image) {
     unsafe { raw::lv_img_cache_invalidate_src(img as *const Image as *const core::ffi::c_void) };
 }
 
+/// Where the theme images print "GH/s" after the hashrate (mining and
+/// settings screens, the same place in every theme), and a pixel of the
+/// panel beside it. On the settings screens the border's shadow starts
+/// right after the "s", so the patch there ends at x 141.
+const UNIT_PATCH: (i16, i16, i16, i16) = (111, 148, 33, 16);
+const UNIT_PATCH_SETTINGS_W: i16 = 31;
+const UNIT_PANEL_PX: (usize, usize) = (100, 155);
+
+/// The color of pixel `at` of a theme image.
+fn image_color(img: &'static Image, at: (usize, usize)) -> Option<raw::lv_color_t> {
+    let (w, h) = (img.header.w() as usize, img.header.h() as usize);
+    if img.data.is_null() {
+        return None;
+    }
+    // SAFETY: static image data of `data_size` bytes
+    let data = unsafe { core::slice::from_raw_parts(img.data, img.data_size as usize) };
+    let b = text::image_pixel(data, w, h, at.0, at.1)?;
+    Some(raw::lv_color_t {
+        full: u16::from_le_bytes(b),
+    })
+}
+
+/// The hashrate unit as a label: the "GH/s" printed in `img` is covered
+/// with the panel's color, so the unit can follow the value (TH/s from
+/// 1000 GH/s). None if the panel color cannot be read: the printed unit
+/// stays and the value is shown in GH/s.
+fn unit_label(l: &Lvgl, s: &Obj, img: &'static Image, ink: u32, w: i16) -> Option<Obj> {
+    let bg = image_color(img, UNIT_PANEL_PX)?;
+    let (x, y, _, h) = UNIT_PATCH;
+    let patch = s.container(l);
+    patch
+        .size(l, w, h)
+        .pos(l, x, y)
+        .clear_flag(l, raw::LV_OBJ_FLAG_SCROLLABLE);
+    patch
+        .bg_color(l, bg)
+        .bg_opa(l, 255)
+        .border(l, 0, None)
+        .radius(l, 0);
+    Some(label(
+        l,
+        s,
+        &L {
+            x: 114,
+            y: 147,
+            align: lv::TOP_LEFT,
+            text: c"GH/s",
+            color: ink,
+            talign: lv::TEXT_LEFT,
+            font: f14(),
+        },
+    ))
+}
+
+/// A hashrate: TH/s from 1000 GH/s where the unit is a label, else GH/s.
+fn set_hashrate(l: &Lvgl, value: &Obj, unit: &Option<Obj>, ghs: f32) {
+    match unit {
+        Some(u) => {
+            let (v, un) = text::hashrate_scaled(ghs);
+            value.set_text_str(l, &v);
+            u.set_text_str(l, un);
+        }
+        None => {
+            value.set_text_str(l, &text::hashrate(ghs));
+        }
+    }
+}
+
 /// A screen load animation ended (LVGL event, in the LVGL task).
 unsafe extern "C" fn on_screen_loaded(_: *mut raw::lv_event_t) {
     crate::display::driver::screen_loaded();
@@ -343,6 +411,8 @@ struct Mining {
     ip: Obj,
     best_diff: Obj,
     hashrate: Obj,
+    /// None: the theme's printed "GH/s" is shown
+    hashrate_unit: Option<Obj>,
     rpm: Obj,
     net: Obj,
 }
@@ -356,6 +426,8 @@ struct Settings {
     fan: Obj,
     pool: Obj,
     hashrate: Obj,
+    /// None: the theme's printed "GH/s" is shown
+    hashrate_unit: Option<Obj>,
     shares: Obj,
     port: Obj,
 }
@@ -673,6 +745,7 @@ fn mining_screen(l: &Lvgl, t: &Theme) -> (Obj, Mining) {
         talign: lv::TEXT_RIGHT,
         font: dn28,
     });
+    let hashrate_unit = unit_label(l, &s, t.mining, 0x000000, UNIT_PATCH.2);
     let rpm = lb(L {
         x: 20,
         y: -9,
@@ -721,6 +794,7 @@ fn mining_screen(l: &Lvgl, t: &Theme) -> (Obj, Mining) {
             ip,
             best_diff,
             hashrate,
+            hashrate_unit,
             rpm,
             net,
         },
@@ -804,6 +878,7 @@ fn settings_screen(l: &Lvgl, t: &Theme) -> (Obj, Settings) {
         talign: lv::TEXT_RIGHT,
         font: dn28,
     });
+    let hashrate_unit = unit_label(l, &s, t.settings, 0x202020, UNIT_PATCH_SETTINGS_W);
     let shares = lb(L {
         x: -23,
         y: 58,
@@ -834,6 +909,7 @@ fn settings_screen(l: &Lvgl, t: &Theme) -> (Obj, Settings) {
             fan,
             pool,
             hashrate,
+            hashrate_unit,
             shares,
             port,
         },
@@ -1021,17 +1097,21 @@ impl Ui {
 
         let ghs = crate::system::current_hashrate();
         let hr = text::hashrate(ghs);
-        self.mining.hashrate.set_text_str(l, &hr);
+        set_hashrate(l, &self.mining.hashrate, &self.mining.hashrate_unit, ghs);
         if let Some(m) = m {
-            if m.is_dual() {
-                let active = ghs * m.active_balance(pool) as f32 / 100.0;
-                self.settings
-                    .hashrate
-                    .set_text_str(l, &text::hashrate(active));
+            let shown = if m.is_dual() {
+                ghs * m.active_balance(pool) as f32 / 100.0
             } else {
-                self.settings.hashrate.set_text_str(l, &hr);
-            }
+                ghs
+            };
+            set_hashrate(
+                l,
+                &self.settings.hashrate,
+                &self.settings.hashrate_unit,
+                shown,
+            );
         }
+        // the BTC screen prints its unit rotated: GH/s as before
         self.btc.hashrate.set_text_str(l, &hr);
         self.mining
             .efficiency
