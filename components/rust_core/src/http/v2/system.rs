@@ -29,6 +29,17 @@ pub struct V2System {
     pub wifi_rssi: c_int,
     pub free_heap: u64,
     pub free_heap_int: u64,
+    /// Fragmentation and low-water marks (absent when not read).
+    pub heap_detail: Option<HeapDetail>,
+}
+
+/// Largest free block and lowest free size since boot, per heap.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HeapDetail {
+    pub largest_block: u64,
+    pub largest_block_int: u64,
+    pub min_free_heap: u64,
+    pub min_free_heap_int: u64,
 }
 
 /// `GET /api/v2/system`
@@ -51,6 +62,12 @@ pub fn v2_system(s: &V2System) -> Json {
     let mut mem = Obj::new();
     mem.uint("freeHeap", s.free_heap)
         .uint("freeHeapInt", s.free_heap_int);
+    if let Some(h) = s.heap_detail {
+        mem.uint("largestFreeBlock", h.largest_block)
+            .uint("largestFreeBlockInt", h.largest_block_int)
+            .uint("minFreeHeap", h.min_free_heap)
+            .uint("minFreeHeapInt", h.min_free_heap_int);
+    }
     d.obj("memory", mem);
     d.into()
 }
@@ -121,6 +138,12 @@ pub(crate) fn system(req: &mut Request) -> EspErr {
         wifi_rssi: crate::net::network::wifi_rssi(),
         free_heap: crate::idf::task::free_heap(CAP_SPIRAM) as u64,
         free_heap_int: crate::idf::task::free_heap(CAP_INTERNAL) as u64,
+        heap_detail: Some(HeapDetail {
+            largest_block: crate::idf::task::largest_free_block(CAP_SPIRAM) as u64,
+            largest_block_int: crate::idf::task::largest_free_block(CAP_INTERNAL) as u64,
+            min_free_heap: crate::idf::task::min_free_heap(CAP_SPIRAM) as u64,
+            min_free_heap_int: crate::idf::task::min_free_heap(CAP_INTERNAL) as u64,
+        }),
     };
     send_doc(req, v2_system(&v))
 }

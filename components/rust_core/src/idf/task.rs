@@ -235,6 +235,32 @@ pub fn free_heap(caps: u32) -> usize {
     }
 }
 
+/// Largest free block with the `MALLOC_CAP_*` bits `caps` (0 on the host):
+/// with [`free_heap`] it shows how fragmented that heap is.
+pub fn largest_free_block(caps: u32) -> usize {
+    #[cfg(target_os = "espidf")]
+    // SAFETY: reads the heap statistics
+    return unsafe { crate::idf::raw::heap_caps_get_largest_free_block(caps) };
+    #[cfg(not(target_os = "espidf"))]
+    {
+        let _ = caps;
+        0
+    }
+}
+
+/// Lowest free heap with the `MALLOC_CAP_*` bits `caps` since boot (0 on
+/// the host).
+pub fn min_free_heap(caps: u32) -> usize {
+    #[cfg(target_os = "espidf")]
+    // SAFETY: reads the heap statistics
+    return unsafe { crate::idf::raw::heap_caps_get_minimum_free_size(caps) };
+    #[cfg(not(target_os = "espidf"))]
+    {
+        let _ = caps;
+        0
+    }
+}
+
 /// Restarts the chip (panics on the host).
 pub fn restart() -> ! {
     #[cfg(target_os = "espidf")]
