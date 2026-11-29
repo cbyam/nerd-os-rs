@@ -16,7 +16,15 @@
 //!   management task) are serialized by a lock, so `loadSettings()` never
 //!   changes the channel configuration or the PID tunings during `update()`;
 //! - a NaN temperature drives the channel to 100 % and leaves the PID state
-//!   untouched, so the PID keeps working once the readings are valid again.
+//!   untouched, so the PID keeps working once the readings are valid again;
+//! - with [`FanController::with_stall_check`] (the firmware; the C++ code had
+//!   none) a fan seen turning that reads under [`STALL_RPM`] while driven at
+//!   [`STALL_MIN_PERC`] or more gets [`KICK_S`] at 100 %, since fans need
+//!   more to start than to keep turning. One that turns again keeps a floor
+//!   [`FLOOR_STEP`] points higher until the next boot; one that does not is
+//!   reported stalled after another [`STALL_S`], and from then on every fan
+//!   runs at 100 %. After a power-up all fans get [`START_KICK_S`] at 100 %.
+//!   Fans never seen turning (a header with nothing on it) are not checked.
 
 use core::ffi::{c_int, CStr};
 use std::sync::Mutex;
@@ -30,6 +38,21 @@ pub const MAX_FANS: usize = 2;
 pub const MODE_MANUAL: u8 = 0;
 pub const MODE_PID: u8 = 2;
 pub const MODE_LINKED: u8 = 3;
+
+/// Below this a fan counts as stopped; reaching it once marks a fan as fitted.
+pub const STALL_RPM: u16 = 300;
+/// The stall check only applies from this duty up.
+pub const STALL_MIN_PERC: u16 = 30;
+/// A stopped fan runs this long at 100 % before it can count as stalled.
+pub const KICK_S: u32 = 4;
+/// After the kick, this long under [`STALL_RPM`] means stalled.
+pub const STALL_S: u32 = 10;
+/// Every fan runs this long at 100 % after a power-up.
+pub const START_KICK_S: u32 = 5;
+/// How much higher a fan that came back from a kick runs.
+pub const FLOOR_STEP: u16 = 10;
+/// The highest floor a kick can leave.
+pub const FLOOR_MAX: u16 = 60;
 
 /// `PID_v1_bc` as used here: proportional on error, back-calculation
 /// anti-windup, the sample time ignored by `Compute()`. The operations and
@@ -173,6 +196,24 @@ pub trait Fans {
     fn set_speed(&mut self, ch: usize, fraction: f32);
 }
 
+/// One fan's stall check (cycles count control cycles).
+#[derive(Clone, Copy, Default)]
+struct Stall {
+    /// read at least [`STALL_RPM`] since boot
+    seen: bool,
+    /// cycles left at 100 %
+    kick: u32,
+    /// this stop already had its kick
+    kicked: bool,
+    /// the duty the fan stopped at (for the raised floor)
+    stopped_at: u16,
+    /// the least duty from now on, after a kick brought it back
+    floor: u16,
+    /// cycles under [`STALL_RPM`] since the kick
+    slow: u32,
+    stalled: bool,
+}
+
 #[derive(Default)]
 struct State {
     config: [ChannelConfig; MAX_FANS],
@@ -181,11 +222,29 @@ struct State {
     rpm: [u16; MAX_FANS],
     perc: [u16; MAX_FANS],
     overheated: [bool; MAX_FANS],
+    stall: [Stall; MAX_FANS],
+}
+
+/// The stall check's durations in control cycles.
+#[derive(Clone, Copy)]
+struct StallCycles {
+    kick: u32,
+    stall: u32,
+    start_kick: u32,
 }
 
 pub struct FanController {
     channels: usize,
+    /// None: no stall check (the C++ behaviour)
+    stall: Option<StallCycles>,
+    sample_ms: c_int,
     s: Mutex<State>,
+}
+
+/// `secs` in cycles of `sample_ms`, at least 1.
+fn cycles(secs: u32, sample_ms: c_int) -> u32 {
+    let ms = sample_ms.max(1) as u32;
+    (secs * 1000).div_ceil(ms).max(1)
 }
 
 fn gains(c: &ChannelConfig) -> (f32, f32, f32) {
@@ -225,8 +284,48 @@ impl FanController {
         }
         Self {
             channels,
+            stall: None,
+            sample_ms,
             s: Mutex::new(s),
         }
+    }
+
+    /// The stall check on, with the power-up kick for the first cycles.
+    pub fn with_stall_check(mut self) -> Self {
+        let ms = self.sample_ms;
+        self.stall = Some(StallCycles {
+            kick: cycles(KICK_S, ms),
+            stall: cycles(STALL_S, ms),
+            start_kick: cycles(START_KICK_S, ms),
+        });
+        self.start_kick();
+        self
+    }
+
+    /// After a power-up: every fan [`START_KICK_S`] at 100 %.
+    pub fn start_kick(&self) {
+        let Some(c) = self.stall else {
+            return;
+        };
+        self.with(|s| {
+            for st in s.stall.iter_mut() {
+                st.kick = c.start_kick;
+                st.kicked = false;
+                st.slow = 0;
+            }
+        });
+    }
+
+    /// The stall faults cleared (with the hardware errors on a resume); the
+    /// raised floors stay.
+    pub fn clear_faults(&self) {
+        self.with(|s| {
+            for st in s.stall.iter_mut() {
+                st.stalled = false;
+                st.slow = 0;
+                st.kicked = false;
+            }
+        });
     }
 
     fn with<T>(&self, f: impl FnOnce(&mut State) -> T) -> T {
@@ -267,8 +366,10 @@ impl FanController {
             {
                 temp_input[0] = chip_temp_max.max(vr_temp);
             }
+            let any_stalled = s.stall[..channels].iter().any(|st| st.stalled);
             for ch in 0..channels {
-                s.rpm[ch] = fans.rpm(ch);
+                let rpm = fans.rpm(ch);
+                s.rpm[ch] = rpm;
                 let nan = temp_input[ch].is_nan() || overheat_input[ch].is_nan();
                 if !nan {
                     if let Some(pid) = s.pid[ch].as_mut() {
@@ -276,27 +377,32 @@ impl FanController {
                     }
                 }
                 let c = s.config[ch];
-                if nan || (c.overheat_temp != 0 && overheat_input[ch] > c.overheat_temp as f32) {
+                let perc = if nan
+                    || (c.overheat_temp != 0 && overheat_input[ch] > c.overheat_temp as f32)
+                {
                     s.overheated[ch] = !nan;
-                    s.perc[ch] = 100;
-                    fans.set_speed(ch, 1.0);
-                    continue;
-                }
-                s.overheated[ch] = false;
-                if c.mode == MODE_LINKED && ch > 0 {
-                    s.perc[ch] = s.perc[0];
-                    fans.set_speed(ch, s.perc[ch] as f32 / 100.0);
-                    continue;
-                }
-                s.perc[ch] = match c.mode {
-                    MODE_MANUAL => c.manual_speed,
-                    MODE_PID => s.pid[ch].map_or(100, |p| p.output.round() as u16),
-                    m => {
-                        log!(Error, TAG, "ch{ch}: unknown mode {m}, defaulting to 100%");
-                        100
+                    100
+                } else {
+                    s.overheated[ch] = false;
+                    if c.mode == MODE_LINKED && ch > 0 {
+                        s.perc[0]
+                    } else {
+                        match c.mode {
+                            MODE_MANUAL => c.manual_speed,
+                            MODE_PID => s.pid[ch].map_or(100, |p| p.output.round() as u16),
+                            m => {
+                                log!(Error, TAG, "ch{ch}: unknown mode {m}, defaulting to 100%");
+                                100
+                            }
+                        }
                     }
                 };
-                fans.set_speed(ch, s.perc[ch] as f32 / 100.0);
+                let perc = match self.stall {
+                    Some(cy) => stall_step(&mut s.stall[ch], ch, cy, perc, rpm, any_stalled),
+                    None => perc,
+                };
+                s.perc[ch] = perc;
+                fans.set_speed(ch, perc as f32 / 100.0);
             }
         });
     }
@@ -324,8 +430,80 @@ impl FanController {
         self.channel(ch, |s, c| s.config[c].overheat_temp)
     }
 
+    /// The fan was reported stalled (see the module notes).
+    pub fn stalled(&self, ch: c_int) -> bool {
+        self.channel(ch, |s, c| s.stall[c].stalled)
+    }
+
     pub fn pid_use_max(&self) -> bool {
         self.with(|s| s.pid_use_max)
+    }
+}
+
+/// One cycle of a fan's stall check (AxeForge `monitor.cpp`): the duty to
+/// drive, from the duty the control wants and the RPM read this cycle.
+fn stall_step(
+    st: &mut Stall,
+    ch: usize,
+    cy: StallCycles,
+    want: u16,
+    rpm: u16,
+    any_stalled: bool,
+) -> u16 {
+    if rpm >= STALL_RPM {
+        st.seen = true;
+    }
+    // a fan that came back from a kick keeps its raised floor (0 % stays off)
+    let want = if want > 0 { want.max(st.floor) } else { 0 };
+    let duty = if any_stalled || st.kick > 0 {
+        100
+    } else {
+        want
+    };
+    let slow = st.seen && duty >= STALL_MIN_PERC && rpm < STALL_RPM;
+    if st.kick > 0 {
+        st.kick -= 1;
+        if st.kicked && !slow {
+            st.floor = (st.floor.max(st.stopped_at) + FLOOR_STEP).min(FLOOR_MAX);
+            log!(
+                Warn,
+                TAG,
+                "fan {} turns again after a kick ({rpm} rpm): its floor is {}% until the next boot",
+                ch + 1,
+                st.floor
+            );
+            st.kicked = false;
+            st.kick = 0;
+        }
+        st.slow = 0;
+        return duty;
+    }
+    if slow && !st.kicked {
+        log!(
+            Warn,
+            TAG,
+            "fan {} reads {rpm} rpm at {duty}%: 100% for {KICK_S} s before calling it stalled",
+            ch + 1
+        );
+        st.kick = cy.kick;
+        st.kicked = true;
+        st.stopped_at = want;
+        st.slow = 0;
+        return 100;
+    }
+    if !slow {
+        // turning normally: the next stop gets its own kick
+        st.kicked = false;
+    }
+    st.slow = if slow { st.slow + 1 } else { 0 };
+    if st.slow >= cy.stall && !st.stalled {
+        log!(Error, TAG, "fan {} stalled ({rpm} rpm at {duty}%)", ch + 1);
+        st.stalled = true;
+    }
+    if st.stalled {
+        100
+    } else {
+        duty
     }
 }
 
@@ -369,5 +547,128 @@ mod tests {
         assert!(fc.overheated(0));
         assert_eq!(fc.rpm(1), 1001);
         assert_eq!(fc.rpm(2), 0);
+    }
+
+    /// Fans whose RPM the test sets; records the last duty per channel.
+    struct Spin {
+        rpm: [u16; 2],
+        duty: [u16; 2],
+    }
+    impl Fans for Spin {
+        fn rpm(&mut self, ch: usize) -> u16 {
+            self.rpm[ch]
+        }
+        fn set_speed(&mut self, ch: usize, fraction: f32) {
+            self.duty[ch] = (fraction * 100.0).round() as u16;
+        }
+    }
+
+    fn manual(perc: u16) -> [ChannelConfig; MAX_FANS] {
+        let c = ChannelConfig {
+            mode: MODE_MANUAL,
+            manual_speed: perc,
+            ..Default::default()
+        };
+        [c, c]
+    }
+
+    /// 2 s cycles: kick 2, stall 5, power-up kick 3.
+    fn checked(perc: u16) -> (FanController, Spin) {
+        let fc = FanController::new(2, 2000, manual(perc), false).with_stall_check();
+        (
+            fc,
+            Spin {
+                rpm: [2000, 2000],
+                duty: [0, 0],
+            },
+        )
+    }
+
+    fn run(fc: &FanController, f: &mut Spin, n: usize) -> Vec<[u16; 2]> {
+        (0..n)
+            .map(|_| {
+                fc.update(f, 50.0, 40.0);
+                f.duty
+            })
+            .collect()
+    }
+
+    #[test]
+    fn power_up_kick() {
+        let (fc, mut f) = checked(40);
+        assert_eq!(
+            run(&fc, &mut f, 4),
+            [[100, 100], [100, 100], [100, 100], [40, 40]]
+        );
+        // again after a resume
+        fc.start_kick();
+        assert_eq!(run(&fc, &mut f, 4)[2..], [[100, 100], [40, 40]]);
+    }
+
+    #[test]
+    fn a_fan_that_stopped_at_its_floor_gets_a_kick_and_a_higher_floor() {
+        let (fc, mut f) = checked(30);
+        run(&fc, &mut f, 4);
+        // fan 1 stops at 30 %
+        f.rpm[0] = 0;
+        assert_eq!(run(&fc, &mut f, 1), [[100, 30]]);
+        // the kick gets it turning again
+        f.rpm[0] = 1500;
+        assert_eq!(run(&fc, &mut f, 2), [[100, 30], [40, 30]]);
+        assert!(!fc.stalled(0));
+        // it keeps the 40 % floor; 0 % still switches it off
+        assert_eq!(run(&fc, &mut f, 1), [[40, 30]]);
+        fc.load(manual(0), false);
+        assert_eq!(run(&fc, &mut f, 1), [[0, 0]]);
+    }
+
+    #[test]
+    fn a_dead_fan_is_reported_stalled_and_all_fans_go_to_100() {
+        let (fc, mut f) = checked(50);
+        run(&fc, &mut f, 4);
+        f.rpm[1] = 0;
+        // kick: 3 cycles at 100 %, then 5 at its duty under the stall rpm
+        let d = run(&fc, &mut f, 7);
+        assert!(d[..3].iter().all(|d| d[1] == 100));
+        assert!(d[3..].iter().all(|d| d == &[50, 50]));
+        assert!(!fc.stalled(1));
+        assert_eq!(run(&fc, &mut f, 1), [[50, 100]]);
+        assert!(fc.stalled(1) && !fc.stalled(0));
+        // every fan at 100 % from now on
+        assert_eq!(run(&fc, &mut f, 1), [[100, 100]]);
+        fc.clear_faults();
+        assert!(!fc.stalled(1));
+    }
+
+    #[test]
+    fn a_fan_never_seen_turning_is_not_checked() {
+        let fc = FanController::new(2, 2000, manual(50), false).with_stall_check();
+        let mut f = Spin {
+            rpm: [2000, 0],
+            duty: [0, 0],
+        };
+        let d = run(&fc, &mut f, 20);
+        assert_eq!(d[19], [50, 50]);
+        assert!(!fc.stalled(1));
+    }
+
+    #[test]
+    fn no_stall_check_below_its_duty() {
+        let (fc, mut f) = checked(20);
+        run(&fc, &mut f, 4);
+        f.rpm = [0, 0];
+        assert!(run(&fc, &mut f, 20).iter().all(|d| d == &[20, 20]));
+        assert!(!fc.stalled(0));
+    }
+
+    #[test]
+    fn without_the_stall_check_nothing_changes() {
+        let fc = FanController::new(2, 2000, manual(50), false);
+        let mut f = Spin {
+            rpm: [0, 0],
+            duty: [0, 0],
+        };
+        assert!(run(&fc, &mut f, 20).iter().all(|d| d == &[50, 50]));
+        assert!(!fc.stalled(0));
     }
 }

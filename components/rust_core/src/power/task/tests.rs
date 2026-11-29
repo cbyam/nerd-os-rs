@@ -17,6 +17,8 @@ struct Fake {
     power: [f32; 8],
     fault: (c_int, u32),
     overheated: [bool; 2],
+    stalled: [bool; 2],
+    board_error: c_int,
     now: u64,
     request: Option<Request>,
     parked: bool,
@@ -94,7 +96,11 @@ impl Env for Fake {
         self.fault
     }
     fn set_board_error(&mut self, error: c_int, status: u32) {
+        self.board_error = error;
         self.rec(format!("error {error} {status:08x}"));
+    }
+    fn board_error(&mut self) -> c_int {
+        self.board_error
     }
     fn num_temp_sensors(&mut self) -> c_int {
         self.sensors.len() as c_int
@@ -110,6 +116,7 @@ impl Env for Fake {
             0 => 1000 + ch as u16,
             1 => 30 + ch as u16,
             2 => self.overheated[ch as usize] as u16,
+            4 => self.stalled[ch as usize] as u16,
             _ => 70 + ch as u16,
         }
     }
@@ -148,6 +155,7 @@ impl Env for Fake {
         self.resume_ok
     }
     fn clear_hardware_errors(&mut self) {
+        self.board_error = ERROR_NONE;
         self.rec("errors cleared");
     }
 }
@@ -275,9 +283,12 @@ fn faults_and_overheat() {
     let i = l.iter().position(|s| s.starts_with("influx pwr")).unwrap();
     assert_eq!(l[i + 1..i + 3], ["error 4 00001234", "voltage 0"]);
 
-    // the VR channel overheated
+    // the VR channel overheated: one reading does not cut the voltage, the
+    // second in a row does
     f.fault = (0, 0);
     f.overheated = [false, true];
+    t.cycle(&mut f);
+    assert!(!f.take().iter().any(|s| s.starts_with("error")));
     t.cycle(&mut f);
     let l = f.take();
     let i = l.iter().position(|s| s.starts_with("fan ")).unwrap();
@@ -444,4 +455,153 @@ fn a_lower_voltage_waits_for_the_frequency_ramp() {
     let v = l.iter().position(|s| s == "voltage 1.1").unwrap();
     let fr = l.iter().position(|s| s == "frequency 650").unwrap();
     assert!(v < fr);
+}
+
+#[test]
+fn one_hot_reading_does_not_cut_the_voltage() {
+    let t = PowerTask::new(false);
+    let mut f = running();
+    t.cycle(&mut f);
+    f.take();
+    // hot, cool, hot: never two in a row
+    for over in [true, false, true, false] {
+        f.overheated = [over, false];
+        t.cycle(&mut f);
+        assert!(!f.take().iter().any(|s| s.starts_with("error")));
+    }
+    f.overheated = [true, false];
+    t.cycle(&mut f);
+    t.cycle(&mut f);
+    let l = f.take();
+    assert!(l.iter().any(|s| s.starts_with("error 1 ")));
+    assert!(l.contains(&"voltage 0".to_string()));
+}
+
+fn fan_inputs(l: &[String]) -> Vec<String> {
+    l.iter()
+        .filter(|s| s.starts_with("fan "))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn a_lost_chip_sensor_runs_the_fans_then_cuts_the_voltage() {
+    let t = PowerTask::new(false);
+    let mut f = running();
+    f.chips = vec![];
+    f.sensors = vec![48.0];
+    t.cycle(&mut f);
+    assert_eq!(fan_inputs(&f.take()), ["fan 48 57"]);
+
+    // the sensor stops answering: the fans go to 100 % (NaN) at once
+    f.sensors = vec![0.0];
+    t.cycle(&mut f);
+    let l = f.take();
+    assert_eq!(fan_inputs(&l), ["fan NaN 57"]);
+    assert!(!l.iter().any(|s| s.starts_with("error")));
+    // the second missing reading in a row cuts the voltage
+    t.cycle(&mut f);
+    let l = f.take();
+    assert!(l.contains(&format!("error {ERROR_SENSOR_FAULT} 00000000")));
+    assert!(l.contains(&"voltage 0".to_string()));
+    // and the fans stay at 100 % while the error is set
+    t.cycle(&mut f);
+    assert_eq!(fan_inputs(&f.take()), ["fan NaN 57"]);
+}
+
+#[test]
+fn one_missing_chip_reading_is_forgiven() {
+    let t = PowerTask::new(false);
+    let mut f = running();
+    f.chips = vec![];
+    f.sensors = vec![48.0];
+    t.cycle(&mut f);
+    for temps in [0.0, 49.0, 0.0, 49.0] {
+        f.sensors = vec![temps];
+        t.cycle(&mut f);
+    }
+    assert!(!f.take().iter().any(|s| s.starts_with("error")));
+}
+
+#[test]
+fn no_sensor_check_without_a_first_reading() {
+    // a board without a chip temperature (or the first cycles after a
+    // power-up) never trips
+    let t = PowerTask::new(false);
+    let mut f = running();
+    f.chips = vec![];
+    for _ in 0..5 {
+        t.cycle(&mut f);
+    }
+    let l = f.take();
+    assert!(!l.iter().any(|s| s.starts_with("error")));
+    assert!(fan_inputs(&l).iter().all(|s| s == "fan 0 57"));
+}
+
+#[test]
+fn the_sensor_check_leaves_other_errors_alone() {
+    let t = PowerTask::new(false);
+    let mut f = running();
+    f.chips = vec![];
+    f.sensors = vec![48.0];
+    t.cycle(&mut f);
+    // an overheat cut the voltage before; the sensor then reads 0
+    f.board_error = ERROR_TEMP_FAULT;
+    f.sensors = vec![0.0];
+    for _ in 0..3 {
+        t.cycle(&mut f);
+    }
+    assert!(!f
+        .take()
+        .iter()
+        .any(|s| s == &format!("error {ERROR_SENSOR_FAULT} 00000000")));
+    // the coinbase check's error is not a hardware error
+    let t = PowerTask::new(false);
+    let mut f = running();
+    f.chips = vec![];
+    f.sensors = vec![48.0];
+    t.cycle(&mut f);
+    f.board_error = ERROR_COINBASE_VERIFY_FAULT;
+    f.sensors = vec![0.0];
+    t.cycle(&mut f);
+    t.cycle(&mut f);
+    assert!(f
+        .take()
+        .contains(&format!("error {ERROR_SENSOR_FAULT} 00000000")));
+}
+
+#[test]
+fn a_stalled_fan_cuts_the_voltage() {
+    let t = PowerTask::new(false);
+    let mut f = running();
+    t.cycle(&mut f);
+    f.take();
+    f.stalled = [false, true];
+    t.cycle(&mut f);
+    let l = f.take();
+    // channel 1, 1001 rpm in the fake
+    assert!(l.contains(&format!("error {ERROR_FAN_FAULT} 000103e9")));
+    assert!(l.contains(&"voltage 0".to_string()));
+    // once: the error is set
+    t.cycle(&mut f);
+    assert!(!f.take().iter().any(|s| s.starts_with("error")));
+}
+
+#[test]
+fn a_board_without_chip_reads_trips_on_its_board_sensor() {
+    // the NerdQAxe++: no chip-internal temperatures, one board sensor
+    let t = PowerTask::new(false);
+    let mut f = running();
+    f.chips = vec![0.0; 4];
+    f.sensors = vec![58.0];
+    for _ in 0..3 {
+        t.cycle(&mut f);
+    }
+    f.take();
+    f.sensors = vec![0.0];
+    t.cycle(&mut f);
+    t.cycle(&mut f);
+    assert!(f
+        .take()
+        .contains(&format!("error {ERROR_SENSOR_FAULT} 00000000")));
 }
