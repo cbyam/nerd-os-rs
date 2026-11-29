@@ -202,6 +202,7 @@ pub fn system_info(s: &SystemInfo) -> Json {
             o.cstr("label", f.label.as_deref())
                 .int("mode", f.mode as i64)
                 .uint("manualSpeed", f.manual_speed as u64)
+                .uint("minSpeed", f.min_speed as u64)
                 .uint("overheatTemp", f.overheat_temp as u64)
                 .uint("rpm", f.rpm as u64)
                 .uint("speedPerc", f.speed_perc as u64)

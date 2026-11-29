@@ -202,6 +202,8 @@ pub struct FanInfo {
     pub label: Option<CString>,
     pub mode: c_int,
     pub manual_speed: u16,
+    /// the PID's lowest speed in %
+    pub min_speed: u16,
     pub overheat_temp: u16,
     pub rpm: u16,
     pub speed_perc: u16,

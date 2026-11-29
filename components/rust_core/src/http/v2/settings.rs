@@ -140,6 +140,7 @@ pub fn v2_settings(s: &V2Settings) -> Json {
             o.cstr("label", f.label.as_deref())
                 .int("mode", f.mode as i64)
                 .uint("manualSpeed", f.manual_speed as u64)
+                .uint("minSpeed", f.min_speed as u64)
                 .uint("overheatTemp", f.overheat_temp as u64)
                 .obj("pid", pid_obj(target(f.target_temp), f.p, f.i, f.d));
             o.into()

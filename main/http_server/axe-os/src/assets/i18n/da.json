@@ -174,6 +174,7 @@
     "AUTO_FAN": "Automatisk ventilatorstyring",
     "TEMPERATURE_TARGET": "Temperaturmål",
     "TARGET_TEMP": "Måltemperatur (°C)",
+    "MIN_FAN_SPEED": "Minimum blæserhastighed (%)",
     "SHUTDOWN_TEMP": "Nedlukningstemperatur",
     "POWER_LIMIT": "Effektgrænse",
     "HOSTNAME": "Værtsnavn",

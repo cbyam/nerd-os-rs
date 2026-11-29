@@ -54,6 +54,10 @@ pub const FLOOR_STEP: u16 = 10;
 /// The highest floor a kick can leave.
 pub const FLOOR_MAX: u16 = 60;
 
+/// The PID's lowest output in % unless set (`PID_v1_bc` limits of the C++
+/// code); many fans stop below 20-30 %.
+pub const DEFAULT_MIN_SPEED: u16 = 15;
+
 /// `PID_v1_bc` as used here: proportional on error, back-calculation
 /// anti-windup, the sample time ignored by `Compute()`. The operations and
 /// their order are those of the C++ code (float32).
@@ -117,6 +121,23 @@ impl Pid {
         }
     }
 
+    /// The lowest output (% of the fan), at most the highest; the output
+    /// and the integral move up to it at once. An unchanged limit leaves the
+    /// state alone (the back-calculation can hold the integral below it).
+    pub fn set_output_min(&mut self, min: f32) {
+        let min = min.clamp(0.0, self.out_max);
+        if min == self.out_min {
+            return;
+        }
+        self.out_min = min;
+        if self.output_sum < self.out_min {
+            self.output_sum = self.out_min;
+        }
+        if self.output < self.out_min {
+            self.output = self.out_min;
+        }
+    }
+
     pub fn set_tunings(&mut self, p: f32, i: f32, d: f32) {
         if p < 0.0 || i < 0.0 || d < 0.0 {
             return;
@@ -173,6 +194,8 @@ pub struct ChannelConfig {
     pub p: u16,
     pub i: u16,
     pub d: u16,
+    /// % the PID never goes below (manual and linked modes are not limited)
+    pub min_speed: u16,
 }
 
 impl Default for ChannelConfig {
@@ -185,6 +208,7 @@ impl Default for ChannelConfig {
             p: 600,
             i: 10,
             d: 1000,
+            min_speed: DEFAULT_MIN_SPEED,
         }
     }
 }
@@ -268,15 +292,18 @@ impl FanController {
         };
         for (ch, &c) in config.iter().enumerate().take(channels) {
             let (p, i, d) = gains(&c);
-            s.pid[ch] = Some(Pid::new_reverse(p, i, d, c.target_temp as f32, sample_ms));
+            let mut pid = Pid::new_reverse(p, i, d, c.target_temp as f32, sample_ms);
+            pid.set_output_min(c.min_speed as f32);
+            s.pid[ch] = Some(pid);
             log!(
                 Info,
                 TAG,
-                "ch{ch}: mode={} manual={}% overheat={}°C pid-target={}°C p={} i={} d={}",
+                "ch{ch}: mode={} manual={}% overheat={}°C pid-target={}°C pid-min={}% p={} i={} d={}",
                 c.mode,
                 c.manual_speed,
                 c.overheat_temp,
                 c.target_temp,
+                c.min_speed,
                 fixed(p as f64, 2),
                 fixed(i as f64, 2),
                 fixed(d as f64, 2)
@@ -342,11 +369,13 @@ impl FanController {
                     let (p, i, d) = gains(c);
                     pid.set_tunings(p, i, d);
                     pid.target = c.target_temp as f32;
+                    pid.set_output_min(c.min_speed as f32);
                     log!(
                         Info,
                         TAG,
-                        "ch{ch} PID: target={}°C p={} i={} d={}",
+                        "ch{ch} PID: target={}°C min={}% p={} i={} d={}",
                         fixed(pid.target as f64, 1),
+                        c.min_speed,
                         fixed(p as f64, 2),
                         fixed(i as f64, 2),
                         fixed(d as f64, 2)
@@ -670,5 +699,36 @@ mod tests {
         };
         assert!(run(&fc, &mut f, 20).iter().all(|d| d == &[50, 50]));
         assert!(!fc.stalled(0));
+    }
+
+    #[test]
+    fn the_pid_never_goes_below_its_minimum() {
+        let pid_cfg = |min| ChannelConfig {
+            mode: MODE_PID,
+            min_speed: min,
+            ..Default::default()
+        };
+        // cold: the PID wants its minimum
+        let fc = FanController::new(1, 2000, [pid_cfg(30), pid_cfg(30)], false);
+        let mut f = F { set: vec![] };
+        for _ in 0..50 {
+            fc.update(&mut f, 20.0, 20.0);
+        }
+        assert_eq!(fc.speed_perc(0), 30);
+        // the default is the C++ limit
+        let fc = FanController::new(1, 2000, [pid_cfg(DEFAULT_MIN_SPEED); 2], false);
+        for _ in 0..50 {
+            fc.update(&mut f, 20.0, 20.0);
+        }
+        assert_eq!(fc.speed_perc(0), 15);
+        // raised at runtime: at once, not after the integral winds up
+        fc.load([pid_cfg(40), pid_cfg(40)], false);
+        fc.update(&mut f, 20.0, 20.0);
+        assert_eq!(fc.speed_perc(0), 40);
+        // and it still goes up when hot
+        for _ in 0..50 {
+            fc.update(&mut f, 80.0, 20.0);
+        }
+        assert_eq!(fc.speed_perc(0), 100);
     }
 }

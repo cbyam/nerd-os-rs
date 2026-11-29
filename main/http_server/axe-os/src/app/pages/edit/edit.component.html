@@ -144,6 +144,12 @@
                                     <input nbInput type="number" formControlName="pidTargetTemp" />
                                 </div>
                             </div>
+                            <div class="form-row">
+                                <label class="form-label">{{ 'SETTINGS.MIN_FAN_SPEED' | translate }}:</label>
+                                <div class="form-control-wrapper">
+                                    <input nbInput type="number" formControlName="pidMinSpeed" />
+                                </div>
+                            </div>
                             <div *ngIf="supportLevel >= 2" class="form-row-separator" style="font-weight:bold;">PID Parameters:</div>
                             <div *ngIf="supportLevel >= 2">
                                 <div class="form-row">
@@ -234,6 +240,12 @@
                                 <label class="form-label">{{ 'SETTINGS.TARGET_TEMP' | translate }}:</label>
                                 <div class="form-control-wrapper">
                                     <input nbInput type="number" formControlName="fan1PidTargetTemp" />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <label class="form-label">{{ 'SETTINGS.MIN_FAN_SPEED' | translate }}:</label>
+                                <div class="form-control-wrapper">
+                                    <input nbInput type="number" formControlName="fan1PidMinSpeed" />
                                 </div>
                             </div>
                             <div *ngIf="supportLevel >= 2" class="form-row-separator" style="font-weight:bold;">PID Parameters:</div>
