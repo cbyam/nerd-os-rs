@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { DateAgoPipe } from './date-ago.pipe';
 import { ANSIPipe } from './ansi.pipe';
 import { HashSuffixPipe } from './hash-suffix.pipe';
+import { HashUnitPipe, HashValuePipe } from './hashrate.pipe';
 import { HumanReadablePipe } from './human-readable';
 
 @NgModule({
@@ -10,6 +11,8 @@ import { HumanReadablePipe } from './human-readable';
     DateAgoPipe,
     ANSIPipe,
     HashSuffixPipe,
+    HashValuePipe,
+    HashUnitPipe,
     HumanReadablePipe
   ],
   imports: [
@@ -19,6 +22,8 @@ import { HumanReadablePipe } from './human-readable';
     DateAgoPipe,
     ANSIPipe,
     HashSuffixPipe,
+    HashValuePipe,
+    HashUnitPipe,
     HumanReadablePipe
   ]
 })
