@@ -7,7 +7,9 @@
 //!
 //! Behaviour notes:
 //! * an extended channel's `extranonce_size` (a u16 from the pool) must be
-//!   1..=32: 0 would give identical jobs, more does not fit the submit,
+//!   at least the [`MIN_EXTRANONCE_SIZE`] the channel asked for and at most
+//!   32: fewer bytes repeat the extranonce2 counter and cut off the CAN
+//!   slave ID in its top bits, more does not fit the submit,
 //! * the extranonce2 of a share is decoded like `hex2bin` (invalid digits are
 //!   0).
 
@@ -28,8 +30,12 @@ const MSG_SET_EXTRANONCE_PREFIX: u8 = 0x19;
 const MSG_SET_NEW_PREV_HASH: u8 = 0x20;
 const MSG_SET_TARGET: u8 = 0x21;
 const SETUP_SUCCESS_REQUIRES_FIXED_VERSION: u32 = 1 << 0;
+/// The extranonce size an extended channel asks for (spec 5.3.4: the least
+/// the miner needs; a pool that cannot give it refuses the channel with
+/// `min-extranonce-size-too-large`).
+pub const MIN_EXTRANONCE_SIZE: u16 = 6;
 /// Accepted extended channel extranonce sizes (B0_32 in the submit).
-pub const EXTRANONCE_SIZE: core::ops::RangeInclusive<u16> = 1..=32;
+pub const EXTRANONCE_SIZE: core::ops::RangeInclusive<u16> = MIN_EXTRANONCE_SIZE..=32;
 /// The C++ code capped a suspicious accepted count to this.
 const MAX_ACCEPTED_PER_MESSAGE: u32 = 1000;
 
@@ -190,8 +196,10 @@ impl Session {
                 log!(
                     Error,
                     TAG,
-                    "Pool assigned an unusable extranonce_size {} (1..=32)",
-                    s.extranonce_size
+                    "Pool assigned an unusable extranonce_size {} ({}..={})",
+                    s.extranonce_size,
+                    EXTRANONCE_SIZE.start(),
+                    EXTRANONCE_SIZE.end()
                 );
                 return false;
             }
@@ -619,7 +627,9 @@ mod tests {
 
     #[test]
     fn extranonce_size_is_checked() {
-        for size in [0u16, 33, 255, 256, 1000] {
+        // below the requested size the extranonce2 counter repeats and the
+        // CAN slave ID is cut off
+        for size in [0u16, 1, 3, MIN_EXTRANONCE_SIZE - 1, 33, 255, 256, 1000] {
             let mut s = Session::new(true);
             assert!(
                 !s.open_channel_success(
