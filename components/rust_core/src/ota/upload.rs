@@ -191,6 +191,20 @@ fn restart_soon() -> ! {
     mgmt::restart()
 }
 
+/// Why an upload of `content_len` bytes cannot go into a partition of
+/// `size` bytes, checked before anything is erased or shut down: an empty
+/// one (an empty web UI upload erased the partition and reported success)
+/// or one that does not fit.
+fn size_error(content_len: usize, size: usize) -> Option<&'static CStr> {
+    if content_len == 0 {
+        Some(c"Empty upload")
+    } else if content_len > size {
+        Some(c"File provided is too large for device")
+    } else {
+        None
+    }
+}
+
 /// `POST /api/system/OTAWWW`
 pub fn www_update(req: &mut Request) -> EspErr {
     // SAFETY: a static entry of the partition table, or NULL
@@ -211,14 +225,10 @@ pub fn www_update(req: &mut Request) -> EspErr {
         return ESP_FAIL;
     };
     let size = p.size as usize;
-    // the whole image must fit (content_len is a size_t)
+    // before the erase (content_len is a size_t)
     let content_len = req.content_len();
-    if content_len > size {
-        send_err(
-            req,
-            err::E400_BAD_REQUEST,
-            c"File provided is too large for device",
-        );
+    if let Some(e) = size_error(content_len, size) {
+        send_err(req, err::E400_BAD_REQUEST, e);
         return ESP_FAIL;
     }
     let Some(mut buf) = Buf::new() else {
@@ -260,12 +270,8 @@ pub fn firmware_update(req: &mut Request) -> EspErr {
     let size = p.size as usize;
     // before the board is shut down
     let content_len = req.content_len();
-    if content_len > size {
-        return send_err(
-            req,
-            err::E400_BAD_REQUEST,
-            c"File provided is too large for device",
-        );
+    if let Some(e) = size_error(content_len, size) {
+        return send_err(req, err::E400_BAD_REQUEST, e);
     }
     let Some(mut buf) = Buf::new() else {
         return send_err(req, err::E500_INTERNAL_SERVER_ERROR, c"Out of memory");
@@ -324,4 +330,20 @@ pub fn firmware_update(req: &mut Request) -> EspErr {
         "Restarting System because of Firmware update complete"
     );
     restart_soon()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_and_oversized_uploads_are_refused() {
+        assert_eq!(size_error(0, 4096), Some(c"Empty upload"));
+        assert_eq!(
+            size_error(4097, 4096),
+            Some(c"File provided is too large for device")
+        );
+        assert_eq!(size_error(1, 4096), None);
+        assert_eq!(size_error(4096, 4096), None);
+    }
 }

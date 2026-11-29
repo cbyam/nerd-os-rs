@@ -95,6 +95,8 @@
     "BOARD_ERROR_HINT_3": "l'alimentation est hors plage (tension d'entrée absente, trop haute ou trop basse, ou courant d'entrée trop élevé) et la tension des ASIC a été coupée. Vérifiez l'alimentation, la prise et les câbles, puis redémarrez le mineur.",
     "BOARD_ERROR_HINT_4": "le régulateur de tension s'est coupé à cause d'une surintensité. Baissez la fréquence/la tension, puis redémarrez le mineur.",
     "BOARD_ERROR_HINT_5": "le régulateur de tension s'est coupé car sa tension de sortie était hors plage. Vérifiez le réglage de la tension du cœur, puis redémarrez le mineur.",
+    "BOARD_ERROR_HINT_7": "le capteur de température des puces ne répond plus, la tension de l'ASIC a donc été coupée (les ventilateurs tournent à 100 %). Vérifiez le branchement du capteur, puis redémarrez le mineur.",
+    "BOARD_ERROR_HINT_8": "un ventilateur ne tourne plus, la tension de l'ASIC a donc été coupée (les autres ventilateurs tournent à 100 %). Vérifiez le ventilateur et son câble, puis redémarrez le mineur.",
     "BLOCK_FOUND": "Bloc trouvé !",
     "BLOCK_DISMISS": "YAY 🥳",
     "MINING_PAUSED": "Minage en pause",

@@ -11,6 +11,21 @@
 //!
 //! The overheat status word is built from the temperatures with saturating
 //! conversions (negative and NaN give 0).
+//!
+//! Safety checks the C++ task did not have (from AxeForge `monitor.cpp`):
+//! * an overheat cuts the voltage only after [`OVERHEAT_CYCLES`] cycles in a
+//!   row, so one corrupted reading does not stop the miner (the fan
+//!   controller still drives the fans to 100 % at the first one);
+//! * the chip temperature reads 0 (or NaN) when its sensor fails, so
+//!   anything not above 0 °C counts as missing. Once a real reading has come
+//!   in since the chain was powered, a missing one drives the fans to 100 %,
+//!   and [`SENSOR_LOSS_CYCLES`] in a row cut the voltage with
+//!   [`ERROR_SENSOR_FAULT`];
+//! * a fan the fan controller reports stalled cuts the voltage with
+//!   [`ERROR_FAN_FAULT`] (status: channel << 16 | rpm).
+//!
+//! The sensor and fan checks do not overwrite a hardware error that is
+//! already set.
 
 use core::ffi::{c_int, CStr};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -30,6 +45,14 @@ const TELEMETRY_PERIOD_US: u64 = 15_000_000;
 pub const ERROR_NONE: c_int = 0;
 pub const ERROR_TEMP_FAULT: c_int = 1;
 pub const ERROR_VREG_TEMP_FAULT: c_int = 2;
+/// not a hardware error (`system::error::COINBASE_VERIFY_FAULT`)
+pub const ERROR_COINBASE_VERIFY_FAULT: c_int = 6;
+pub const ERROR_SENSOR_FAULT: c_int = 7;
+pub const ERROR_FAN_FAULT: c_int = 8;
+/// cycles in a row over the limit before an overheat cuts the voltage
+pub const OVERHEAT_CYCLES: u8 = 2;
+/// cycles in a row without a chip temperature before the voltage is cut
+pub const SENSOR_LOSS_CYCLES: u8 = 2;
 
 /// The board, the fan controller and the outputs of one cycle.
 pub trait Env {
@@ -59,10 +82,13 @@ pub trait Env {
     /// (error, status)
     fn fault(&mut self) -> (c_int, u32);
     fn set_board_error(&mut self, error: c_int, status: u32);
+    /// The error set (`ERROR_NONE` if none).
+    fn board_error(&mut self) -> c_int;
     fn num_temp_sensors(&mut self) -> c_int;
     fn temperature(&mut self, i: c_int) -> f32;
     fn fan_update(&mut self, chip_temp_max: f32, vr_temp: f32);
-    /// `what` as `fan_control_get()`: 0 RPM, 1 %, 2 overheated, 3 threshold
+    /// `what` as `fan_control_get()`: 0 RPM, 1 %, 2 overheated, 3 threshold,
+    /// 4 stalled
     fn fan_get(&mut self, ch: c_int, what: c_int) -> u16;
     fn influx_pwr(&mut self, v: [f32; 6]);
     fn influx_temperature(&mut self, chip: f32, vr: f32);
@@ -114,6 +140,12 @@ struct Last {
     /// a lower core voltage waits for the frequency ramp down (logged once)
     voltage_waits: bool,
     pause: Pause,
+    /// cycles in a row with an overheated channel
+    overheat_cycles: u8,
+    /// a chip temperature came in since the chain was powered
+    chip_temp_seen: bool,
+    /// cycles in a row without one since
+    chip_temp_missing: u8,
 }
 
 /// The pause state machine (a step per cycle).
@@ -153,6 +185,11 @@ fn cmax(a: f32, b: f32) -> f32 {
 
 fn truthy(x: f32) -> bool {
     x != 0.0
+}
+
+/// A hardware error is set (the coinbase check's error does not count).
+fn hardware_error(env: &mut impl Env) -> bool {
+    !matches!(env.board_error(), ERROR_NONE | ERROR_COINBASE_VERIFY_FAULT)
 }
 
 impl PowerTask {
@@ -331,6 +368,9 @@ impl PowerTask {
                     last.vr_frequency = 0;
                     last.fault = ERROR_NONE;
                     last.voltage_waits = false;
+                    last.overheat_cycles = 0;
+                    last.chip_temp_seen = false;
+                    last.chip_temp_missing = 0;
                     env.clear_hardware_errors();
                     env.close_mining_gate(false);
                     last.pause.state = MiningState::Running;
@@ -384,10 +424,16 @@ impl PowerTask {
         let vr_temp = load(&self.out.vr_temp);
         env.influx_temperature(chip_temp_max, vr_temp);
 
-        env.fan_update(chip_temp_max, vr_temp);
+        let fan_temp = self.watch_chip_temp(env, &mut last, powered, chip_temp_max);
+        env.fan_update(fan_temp, vr_temp);
 
         let over = [env.fan_get(0, 2) != 0, env.fan_get(1, 2) != 0];
-        if over[0] || over[1] {
+        last.overheat_cycles = if over[0] || over[1] {
+            last.overheat_cycles.saturating_add(1)
+        } else {
+            0
+        };
+        if last.overheat_cycles >= OVERHEAT_CYCLES {
             let (oh0, oh1) = (env.fan_get(0, 3), env.fan_get(1, 3));
             let status = ((chip_temp_max as u32) << 24)
                 | ((oh0 as u32) << 16)
@@ -409,6 +455,19 @@ impl PowerTask {
                 fixed(vr_temp as f64, 2)
             );
         }
+        if !hardware_error(env) {
+            if let Some(ch) = (0..2).find(|&ch| env.fan_get(ch, 4) != 0) {
+                let rpm = env.fan_get(ch, 0);
+                env.set_board_error(ERROR_FAN_FAULT, ((ch as u32) << 16) | rpm as u32);
+                env.set_voltage(0.0);
+                log!(
+                    Error,
+                    TAG,
+                    "Fan {} stalled ({rpm} rpm) - Shutting down asic voltage",
+                    ch + 1
+                );
+            }
+        }
         let fan = [
             env.fan_get(0, 1) as f32,
             env.fan_get(0, 0) as f32,
@@ -418,6 +477,53 @@ impl PowerTask {
         env.influx_fan(fan);
         drop(last);
         env.unlock();
+    }
+
+    /// The sensor-loss check: the chip temperature for the fan control (NaN,
+    /// so 100 %, while a reading that was there is missing).
+    fn watch_chip_temp(
+        &self,
+        env: &mut impl Env,
+        last: &mut Last,
+        powered: bool,
+        chip_temp_max: f32,
+    ) -> f32 {
+        if env.board_error() == ERROR_SENSOR_FAULT {
+            // tripped: the fans stay at 100 % until the error is cleared
+            return f32::NAN;
+        }
+        if !powered {
+            // the chain is off: chip readings stop on purpose
+            last.chip_temp_seen = false;
+        }
+        if !powered || !env.is_initialized() || env.is_shutdown() || hardware_error(env) {
+            last.chip_temp_missing = 0;
+            return chip_temp_max;
+        }
+        // `> 0.0`, not `truthy(t) && !t.is_nan()`: on the ESP32-S3 that form
+        // came out inverted here (0 passed, 55 °C did not; the cause was not
+        // found, the same expression is right in isolation)
+        if chip_temp_max > 0.0 {
+            last.chip_temp_seen = true;
+            last.chip_temp_missing = 0;
+            return chip_temp_max;
+        }
+        if !last.chip_temp_seen {
+            return chip_temp_max;
+        }
+        last.chip_temp_missing = last.chip_temp_missing.saturating_add(1);
+        if last.chip_temp_missing >= SENSOR_LOSS_CYCLES {
+            env.set_board_error(ERROR_SENSOR_FAULT, 0);
+            env.set_voltage(0.0);
+            log!(
+                Error,
+                TAG,
+                "Chip temperature sensor not responding - Shutting down asic voltage"
+            );
+        } else {
+            log!(Warn, TAG, "No chip temperature: fans to 100%");
+        }
+        f32::NAN
     }
 
     /// The task: a cycle every 2 s (fixed rate; a late cycle skips the

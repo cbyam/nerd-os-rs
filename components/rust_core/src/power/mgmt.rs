@@ -289,6 +289,9 @@ impl Env for Board {
     fn set_board_error(&mut self, error: c_int, status: u32) {
         sys::bapi_set_board_error(error, status)
     }
+    fn board_error(&mut self) -> c_int {
+        crate::system::error().0
+    }
     fn num_temp_sensors(&mut self) -> c_int {
         sys::bapi_num_temp_sensors()
     }
@@ -336,7 +339,13 @@ impl Env for Board {
         crate::mining::hashrate::reset();
     }
     fn resume_board(&mut self) -> bool {
-        sys::bapi_resume()
+        let ok = sys::bapi_resume();
+        if ok {
+            if let Some(f) = FANS.get() {
+                f.start_kick();
+            }
+        }
+        ok
     }
     fn clear_hardware_errors(&mut self) {
         use crate::system::error;
@@ -346,13 +355,18 @@ impl Env for Board {
             error::PSU_FAULT,
             error::IOUT_OC_FAULT,
             error::VOUT_FAULT,
+            error::SENSOR_FAULT,
+            error::FAN_FAULT,
         ] {
             crate::system::clear_error(e);
+        }
+        if let Some(f) = FANS.get() {
+            f.clear_faults();
         }
     }
 }
 
-/// `what`: 0 RPM, 1 %, 2 overheated, 3 overheat threshold.
+/// `what`: 0 RPM, 1 %, 2 overheated, 3 overheat threshold, 4 stalled.
 pub fn fan_get(ch: c_int, what: c_int) -> u16 {
     let Some(f) = FANS.get() else {
         return 0;
@@ -361,6 +375,7 @@ pub fn fan_get(ch: c_int, what: c_int) -> u16 {
         0 => f.rpm(ch),
         1 => f.speed_perc(ch),
         2 => f.overheated(ch) as u16,
+        4 => f.stalled(ch) as u16,
         _ => f.overheat_temp(ch),
     }
 }
@@ -371,7 +386,7 @@ pub fn run() -> ! {
     sys::bapi_set_fan_polarity(sys::bapi_invert_fan_polarity());
     let n = sys::bapi_num_fans().max(0) as usize;
     let (cfg, max) = fan_config();
-    let _ = FANS.set(FanController::new(n, POLL_MS as c_int, cfg, max));
+    let _ = FANS.set(FanController::new(n, POLL_MS as c_int, cfg, max).with_stall_check());
     // NQ+: the chips' internal temperature sensors are too slow for the PID,
     // the max of the board's sensors and the chips is used
     let use_max_temp = sdkconfig::BOARD == "NERDQAXEPLUS";

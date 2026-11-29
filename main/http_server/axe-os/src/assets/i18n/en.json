@@ -95,6 +95,8 @@
     "BOARD_ERROR_HINT_3": "the power supply is out of range (no or too high/low input voltage, or too much input current) and the ASIC voltage was switched off. Check the power supply, plug and cables, then restart the miner.",
     "BOARD_ERROR_HINT_4": "the voltage regulator switched off because of over-current. Lower frequency/voltage, then restart the miner.",
     "BOARD_ERROR_HINT_5": "the voltage regulator switched off because its output voltage was out of range. Check the core voltage setting, then restart the miner.",
+    "BOARD_ERROR_HINT_7": "the chip temperature sensor stopped answering, so the ASIC voltage was switched off (the fans run at 100 %). Check the sensor's connection, then restart the miner.",
+    "BOARD_ERROR_HINT_8": "a fan stopped turning, so the ASIC voltage was switched off (the other fans run at 100 %). Check the fan and its cable, then restart the miner.",
     "BLOCK_FOUND": "Block found!",
     "BLOCK_DISMISS": "YAY 🥳",
     "MINING_PAUSED": "Mining paused",

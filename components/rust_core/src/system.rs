@@ -30,6 +30,10 @@ pub mod error {
     pub const IOUT_OC_FAULT: c_int = 4;
     pub const VOUT_FAULT: c_int = 5;
     pub const COINBASE_VERIFY_FAULT: c_int = 6;
+    /// the chip temperature stopped coming in (`power/task.rs`)
+    pub const SENSOR_FAULT: c_int = 7;
+    /// a fan stopped (`power/fan_control.rs`)
+    pub const FAN_FAULT: c_int = 8;
 }
 
 /// `Board::errorToStr()`
@@ -42,6 +46,8 @@ pub fn error_text(e: c_int) -> &'static CStr {
         error::IOUT_OC_FAULT => c"CURRENT PROTECTION",
         error::VOUT_FAULT => c"VOLTAGE PROTECTION",
         error::COINBASE_VERIFY_FAULT => c"VERIFY FAILED",
+        error::SENSOR_FAULT => c"TEMP SENSOR FAULT",
+        error::FAN_FAULT => c"FAN FAULT",
         _ => c"INVALID ERROR",
     }
 }
@@ -498,6 +504,8 @@ mod tests {
     #[test]
     fn texts() {
         assert_eq!(error_text(error::VOUT_FAULT), c"VOLTAGE PROTECTION");
+        assert_eq!(error_text(error::SENSOR_FAULT), c"TEMP SENSOR FAULT");
+        assert_eq!(error_text(error::FAN_FAULT), c"FAN FAULT");
         assert_eq!(error_text(42), c"INVALID ERROR");
         assert_eq!(reset_reason_text(4), c"SYSTEM.RESET_PANIC");
         assert_eq!(reset_reason_text(11), c"SYSTEM.RESET_NOT_SPECIFIED");
