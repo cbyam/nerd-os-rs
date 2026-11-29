@@ -49,9 +49,9 @@
             <span class="nerd-stat__icon"><nb-icon icon="flash-outline"></nb-icon></span>
             <span class="nerd-stat__head">{{ 'HOME.HASH_RATE' | translate }}</span>
           </div>
-          <span class="nerd-stat__value">{{ info.performance.hashRate | number:'1.2-2' }}<span class="nerd-stat__unit">{{ 'UNITS.HASHRATE' | translate }}</span></span>
+          <span class="nerd-stat__value">{{ info.performance.hashRate | hashValue | number:'1.2-2' }}<span class="nerd-stat__unit">{{ info.performance.hashRate | hashUnit: ('UNITS.HASHRATE' | translate) }}</span></span>
           <ng-container *ngIf="expectedHashRate$ | async as exp">
-            <span class="nerd-stat__sub nerd-stat__sub--accent">{{ exp | number:'1.0-0' }} {{ 'UNITS.HASHRATE' | translate }} {{ 'HOME.EXPECTED' | translate }}</span>
+            <span class="nerd-stat__sub nerd-stat__sub--accent">{{ exp | hashValue | number: (exp < 1000 ? '1.0-0' : '1.2-2') }} {{ exp | hashUnit: ('UNITS.HASHRATE' | translate) }} {{ 'HOME.EXPECTED' | translate }}</span>
           </ng-container>
         </div>
 

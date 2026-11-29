@@ -146,8 +146,8 @@
                     <!-- Always show total hashrate as the big number -->
                     <div class="pool-summary-square__hashrate-main">
                       <div class="pool-summary-square__hashrate-value">
-                        {{ info.performance.hashRate | number: '1.2-2' }}
-                        <span class="pool-summary-square__hashrate-unit">{{ 'UNITS.HASHRATE' | translate }}</span>
+                        {{ info.performance.hashRate | hashValue | number: '1.2-2' }}
+                        <span class="pool-summary-square__hashrate-unit">{{ info.performance.hashRate | hashUnit: ('UNITS.HASHRATE' | translate) }}</span>
                       </div>
 
                       <!-- Dual pool: dotted separator to the right of the main value -->
@@ -159,7 +159,7 @@
                     <div *ngIf="isDualPool" class="pool-summary-square__hashrate-split" aria-hidden="true">
                       <div class="pool-summary-square__hashrate-split-row">
                         <span
-                          class="pool-summary-square__hashrate-split-value">{{ getPoolHashrate(0) | number: '1.2-2' }}</span>
+                          class="pool-summary-square__hashrate-split-value">{{ getPoolHashrate(0) | hashValue: info.performance.hashRate | number: '1.2-2' }}</span>
                         <span class="pool-summary-square__hashrate-split-divider" aria-hidden="true"></span>
                         <span
                           class="pool-summary-square__hashrate-split-pct">{{ getActiveBalance(0) | number: '1.0-0' }}
@@ -167,7 +167,7 @@
                       </div>
                       <div class="pool-summary-square__hashrate-split-row">
                         <span
-                          class="pool-summary-square__hashrate-split-value">{{ getPoolHashrate(1) | number: '1.2-2' }}</span>
+                          class="pool-summary-square__hashrate-split-value">{{ getPoolHashrate(1) | hashValue: info.performance.hashRate | number: '1.2-2' }}</span>
                         <span class="pool-summary-square__hashrate-split-divider" aria-hidden="true"></span>
                         <span
                           class="pool-summary-square__hashrate-split-pct">{{ getActiveBalance(1) | number: '1.0-0' }}
@@ -181,8 +181,8 @@
                 <div class="pool-summary-square__row2">
                   <ng-container *ngIf="expectedHashRate$ | async as expectedHashRate">
                     <div class="pool-summary-square__expected">
-                      <span class="pool-summary-square__expected-value">{{ expectedHashRate | number: '1.0-0' }}</span>
-                      <span class="pool-summary-square__expected-unit">{{ 'UNITS.HASHRATE' | translate }}</span>
+                      <span class="pool-summary-square__expected-value">{{ expectedHashRate | hashValue | number: (expectedHashRate < 1000 ? '1.0-0' : '1.2-2') }}</span>
+                      <span class="pool-summary-square__expected-unit">{{ expectedHashRate | hashUnit: ('UNITS.HASHRATE' | translate) }}</span>
                       <span class="pool-summary-square__expected-label">{{ 'HOME.EXPECTED' | translate }}</span>
                     </div>
                   </ng-container>

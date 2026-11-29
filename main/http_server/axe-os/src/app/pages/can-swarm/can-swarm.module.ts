@@ -10,6 +10,7 @@ import {
   NbCheckboxModule,
 } from '@nebular/theme';
 import { CanSwarmComponent } from './can-swarm.component';
+import { PipesModule } from '../../pipes/pipes.module';
 
 @NgModule({
   declarations: [
@@ -24,6 +25,7 @@ import { CanSwarmComponent } from './can-swarm.component';
     NbInputModule,
     NbSelectModule,
     NbCheckboxModule,
+    PipesModule,
   ],
   exports: [
     CanSwarmComponent,

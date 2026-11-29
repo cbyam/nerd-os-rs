@@ -7,7 +7,7 @@
       </div>
       <div class="total-item">
         <span class="total-label">Total Hashrate</span>
-        <span class="total-value">{{ totalHashRate | number:'1.2-2' }} <span class="unit">GH/s</span></span>
+        <span class="total-value">{{ totalHashRate | hashValue | number:'1.2-2' }} <span class="unit">{{ totalHashRate | hashUnit }}</span></span>
       </div>
       <div class="total-item">
         <span class="total-label">Total Power</span>
@@ -68,7 +68,7 @@
               <span *ngIf="!s.active" class="badge badge-warning">Offline</span>
               <span *ngIf="s.foreign" class="badge badge-info" title="From a different fleet">Foreign</span>
             </td>
-            <td>{{ s.active ? (s.hashRate | number:'1.2-2') + ' GH/s' : '—' }}</td>
+            <td>{{ s.active ? (s.hashRate | hashValue: totalHashRate | number:'1.2-2') + ' ' + (s.hashRate | hashUnit: 'GH/s': totalHashRate) : '—' }}</td>
             <td>{{ s.active ? (s.power | number:'1.1-1') + ' W' : '—' }}</td>
             <td>{{ s.active && s.hashRate > 0 ? ((s.power / (s.hashRate / 1000)) | number:'1.2-2') + ' W/TH' : '—' }}</td>
             <td>{{ s.active ? (s.temp | number:'1.1-1') + ' °C' : '—' }}</td>
