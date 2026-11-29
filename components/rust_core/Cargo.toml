@@ -30,6 +30,16 @@ sha1 = { version = "0.10", default-features = false }
 [dev-dependencies]
 # tests compare against standard JSON; the firmware reads JSON with src/ajson.rs
 serde_json = "1"
+# tests/sv2_sri.rs: the Stratum v2 code checked against the Stratum Reference
+# Implementation (host tests only, never linked into the firmware). Same
+# versions as the pool the code is tested with.
+binary_sv2 = "=6.0.0"
+common_messages_sv2 = "=8.0.0"
+const_sv2 = "=4.0.1"
+mining_sv2 = "=11.0.0"
+noise_sv2 = "=1.4.2"
+rand = { version = "0.8", default-features = false, features = ["std", "std_rng"] }
+secp256k1 = { version = "=0.28.2", default-features = false, features = ["alloc"] }
 
 [build-dependencies]
 # Host builds only: compiles libsecp256k1 and the ESP-IDF stand-ins (build.rs).
