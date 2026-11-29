@@ -468,6 +468,8 @@ fn v2_system_and_identify() {
             wifi_rssi: -(r.below(100) as c_int),
             free_heap: r.u64() & 0xffff_ffff,
             free_heap_int: r.u64() & 0xffff_ffff,
+            // (no random draw: the recorded output has no heap details)
+            heap_detail: None,
         };
         let rust = String::from_utf8(v2_system::v2_system(&v).serialize()).unwrap();
         rec.add(rust);
