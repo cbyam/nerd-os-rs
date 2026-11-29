@@ -227,7 +227,17 @@
             <span class="nerd-pool__dot" [class.is-on]="pool?.connected" aria-hidden="true"></span>
           </div>
 
-          <div class="nerd-pool__stats" [class.nerd-pool__stats--two]="poolStatCount(pool) === 4" *ngIf="pool?.connected; else poolDown">
+          <!-- User, coloured by the coinbase verification (tooltip: payout share) -->
+          <div class="nerd-pool__user" *ngIf="pool?.user">
+            <span class="nerd-pool__user-label">{{ 'POOL_INFO.USER' | translate }}:</span>
+            <span class="nerd-pool__user-value"
+                  [style.color]="getPoolVerificationColor(getVerifyPoolIdx(idx, fallback))"
+                  (mouseenter)="showPoolVerifyTooltip('pool-verify-' + getVerifyPoolIdx(idx, fallback), !!getPoolVerificationTooltip(getVerifyPoolIdx(idx, fallback)), $event)"
+                  (mousemove)="movePoolVerifyTooltip($event)"
+                  (mouseleave)="hideHoverTooltip('pool-verify-' + getVerifyPoolIdx(idx, fallback))">{{ abbrevMiddle(pool.user) }}</span>
+          </div>
+
+          <div class="nerd-pool__stats" [class.nerd-pool__stats--two]="poolStatCount(pool) === 4" *ngIf="pool?.connected && !pool?.verifyBlocked; else poolDown">
             <div class="nerd-pool__stat">
               <span class="nerd-pool__stat-value">{{ poolDiff(pool) | number:'1.0-0' }}</span>
               <span class="nerd-pool__stat-label">{{ 'POOL_INFO.DIFF' | translate }}</span>
@@ -254,7 +264,16 @@
             </div>
           </div>
           <ng-template #poolDown>
-            <div class="nerd-pool__down-msg">{{ (poolsPaused ? 'HOME.MINING_PAUSED' : 'HOME.STRATUM_NOT_CONNECTED') | translate }}</div>
+            <ng-container *ngIf="pool?.verifyBlocked; else notConnected">
+              <div class="nerd-pool__down-msg">{{ 'HOME.VERIFY_BLOCKED' | translate }}</div>
+              <div class="nerd-pool__down-detail">
+                <ng-container *ngIf="pool.verifyBlocked === 'address_not_found'">{{ 'HOME.VERIFY_BLOCKED_ADDRESS' | translate }}</ng-container>
+                <ng-container *ngIf="pool.verifyBlocked === 'fee_exceeded'">{{ 'HOME.VERIFY_BLOCKED_FEE' | translate }}</ng-container>
+              </div>
+            </ng-container>
+            <ng-template #notConnected>
+              <div class="nerd-pool__down-msg">{{ (poolsPaused ? 'HOME.MINING_PAUSED' : 'HOME.STRATUM_NOT_CONNECTED') | translate }}</div>
+            </ng-template>
           </ng-template>
         </div>
       </ng-template>

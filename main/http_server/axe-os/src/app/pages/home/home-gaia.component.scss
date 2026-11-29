@@ -702,6 +702,27 @@
   font-weight: 600;
   color: var(--color-danger-500);
 }
+.nerd-pool__down-detail {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.nerd-pool__user {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nerd-pool__user-label {
+  color: var(--text-hint-color);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-right: 0.25rem;
+}
+.nerd-pool__user-value {
+  font-weight: 700;
+  color: var(--text-basic-color);
+}
 .nerd-pool-sep {
   height: 1px;
   background: var(--border-basic-color-3, rgba(255, 255, 255, 0.08));
