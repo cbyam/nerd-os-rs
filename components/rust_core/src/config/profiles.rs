@@ -32,7 +32,7 @@ pub const MAX_BLOB: usize = 2048;
 /// The settings a profile may hold (`PATCH /api/v2/settings` names).
 pub const KEYS: [&str; 3] = ["frequency", "coreVoltage", "fans"];
 /// The members of a fan channel, and of its `pid` object.
-const FAN_KEYS: [&str; 3] = ["mode", "manualSpeed", "overheatTemp"];
+const FAN_KEYS: [&str; 4] = ["mode", "manualSpeed", "minSpeed", "overheatTemp"];
 const PID_KEYS: [&str; 4] = ["targetTemp", "p", "i", "d"];
 
 /// The config key of the profile last applied (none: absent or [`NONE`]).
@@ -103,7 +103,7 @@ fn fan(v: &Json) -> Option<Json> {
     let ok = out.iter().all(|(k, v)| match k.as_slice() {
         // 0 manual, 1 automatic, 2 PID, 3 (second fan) as the first fan
         b"mode" => is_uint(v, 0, 3),
-        b"manualSpeed" => is_uint(v, 0, 100),
+        b"manualSpeed" | b"minSpeed" => is_uint(v, 0, 100),
         _ => is_uint(v, 1, 0xffff),
     });
     if !ok {

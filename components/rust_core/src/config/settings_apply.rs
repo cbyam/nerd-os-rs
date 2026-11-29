@@ -87,6 +87,7 @@ pub fn apply(w: &Write, applied: &mut Applied, pid_use_max: bool, s: &mut impl S
         FanMode => s.set_u16(fan(b"autofanspeed", b"fan1mode"), u16v),
         FanManualSpeed => s.set_u16(fan(b"fanspeed", b"fan1speed"), u16v),
         FanOverheatTemp => s.set_u16(fan(b"overheat_temp", b"fan1_overheat"), u16v),
+        FanMinSpeed => s.set_u16(fan(b"fan_min", b"fan1_min"), u16v),
         FanPidTargetTemp => s.set_u16(fan(b"pid_temp", b"fan1_pid_temp"), u16v),
         FanPidP => s.set_u16(fan(b"pid_p", b"fan1_pid_p"), u16v),
         FanPidI => s.set_u16(fan(b"pid_i", b"fan1_pid_i"), u16v),

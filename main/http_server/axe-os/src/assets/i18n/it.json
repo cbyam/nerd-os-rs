@@ -172,6 +172,7 @@
     "AUTO_FAN": "Controllo ventola automatico",
     "TEMPERATURE_TARGET": "Temperatura target",
     "TARGET_TEMP": "Temp target (°C)",
+    "MIN_FAN_SPEED": "Velocità minima ventola (%)",
     "SHUTDOWN_TEMP": "Temperatura di spegnimento",
     "POWER_LIMIT": "Limite di potenza",
     "HOSTNAME": "Nome host",

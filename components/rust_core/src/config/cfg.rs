@@ -119,6 +119,11 @@ pub fn fan_manual_speed(ch: usize) -> u16 {
         u16v(b"fan1speed", 100)
     }
 }
+/// The PID's lowest fan speed in % (`fan_min` / `fan1_min`).
+pub fn fan_min_speed(ch: usize) -> u16 {
+    let key: &[u8] = if ch == 0 { b"fan_min" } else { b"fan1_min" };
+    u16v(key, crate::power::fan_control::DEFAULT_MIN_SPEED as _).min(100)
+}
 pub fn fan_overheat_temp(ch: usize) -> u16 {
     if ch == 0 {
         u16v(b"overheat_temp", k::OVERHEAT_TEMP)

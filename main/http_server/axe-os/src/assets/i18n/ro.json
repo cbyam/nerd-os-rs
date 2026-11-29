@@ -172,6 +172,7 @@
     "AUTO_FAN": "Control ventilator automat",
     "TEMPERATURE_TARGET": "Temperatură țintă",
     "TARGET_TEMP": "Temp țintă (°C)",
+    "MIN_FAN_SPEED": "Viteză minimă ventilator (%)",
     "SHUTDOWN_TEMP": "Temperatură de oprire",
     "POWER_LIMIT": "Limită de putere",
     "HOSTNAME": "Nume gazdă",

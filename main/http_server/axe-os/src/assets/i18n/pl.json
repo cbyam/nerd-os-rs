@@ -172,6 +172,7 @@
     "AUTO_FAN": "Automatyczne sterowanie wentylatorem",
     "TEMPERATURE_TARGET": "Docelowa temperatura",
     "TARGET_TEMP": "Temp. docelowa (°C)",
+    "MIN_FAN_SPEED": "Minimalna prędkość wentylatora (%)",
     "SHUTDOWN_TEMP": "Temperatura wyłączenia",
     "POWER_LIMIT": "Limit mocy",
     "HOSTNAME": "Nazwa hosta",

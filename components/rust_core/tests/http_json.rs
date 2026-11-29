@@ -107,6 +107,8 @@ fn fan(r: &mut Rng) -> FanInfo {
         label: pick(r),
         mode: [0, 2, 3, 1][r.below(4) as usize],
         manual_speed: r.below(101) as u16,
+        // fixed, not drawn: the random stream stays that of the C++ fixture
+        min_speed: 15,
         overheat_temp: r.below(120) as u16,
         rpm: r.next() as u16,
         speed_perc: r.below(101) as u16,
