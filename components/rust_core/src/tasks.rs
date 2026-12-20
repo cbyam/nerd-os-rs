@@ -306,6 +306,15 @@ impl crate::mining::asic::ramp::Env for Ramp {
     fn step(&mut self, mhz: f32) -> bool {
         asics().is_some_and(|a| a.run(|d, u| d.send_hash_frequency(u, mhz)))
     }
+    fn chips(&mut self) -> usize {
+        crate::board::board_api::bapi_asic_count().max(0) as usize
+    }
+    fn step_chip(&mut self, index: usize, mhz: f32) -> bool {
+        asics().is_some_and(|a| a.run(|d, u| d.send_chip_frequency(u, index, mhz)))
+    }
+    fn max_mhz(&mut self) -> f32 {
+        crate::board::get().map_or(0.0, |b| b.abs_max_frequency())
+    }
     fn sleep_ms(&mut self, ms: u32) {
         std::thread::sleep(Duration::from_millis(ms as u64));
     }

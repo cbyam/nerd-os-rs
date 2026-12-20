@@ -261,6 +261,12 @@ impl Env for Board {
     fn frequency_ramping(&mut self) -> bool {
         crate::mining::asic::ramp::ramping()
     }
+    fn chip_trims(&mut self) -> Vec<i16> {
+        crate::config::cfg::chip_trims()
+    }
+    fn set_chip_trims(&mut self, trims: &[i16]) {
+        crate::mining::asic::ramp::request_trims(trims)
+    }
     fn vr_frequency(&mut self) -> u32 {
         sys::bapi_vr_frequency()
     }

@@ -1108,6 +1108,11 @@ impl Board {
         self.init_asics()
     }
 
+    /// The highest ASIC frequency the board allows (MHz).
+    pub fn abs_max_frequency(&self) -> f32 {
+        self.state().limits().abs_max_frequency as f32
+    }
+
     /// Starts the ramp to `mhz` (returns at once); false for a frequency out
     /// of range or without PLL settings.
     pub fn set_asic_frequency(&self, mhz: f32) -> bool {

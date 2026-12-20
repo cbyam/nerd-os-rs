@@ -42,6 +42,11 @@ pub fn hostname() -> CString {
 pub fn ntp_dhcp() -> bool {
     flag(b"ntp_dhcp", 0)
 }
+/// Each chip's frequency trim in MHz (`chip_trims`, chain order).
+pub fn chip_trims() -> Vec<i16> {
+    let v = config::get_str(b"chip_trims").unwrap_or_default();
+    crate::http::settings::parse_chip_trims(crate::util::cutil::until_nul(&v))
+}
 /// Show the device's name, IP and pools in the web UI's header (opt-in).
 pub fn header_info() -> bool {
     flag(b"hdr_info", 0)

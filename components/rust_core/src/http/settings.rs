@@ -91,6 +91,8 @@ pub enum Setting {
     HeaderInfo = 69,
     /// index: fan channel; the PID's lowest speed in %
     FanMinSpeed = 70,
+    /// text: each chip's frequency trim in MHz, comma separated
+    ChipTrims = 71,
 }
 
 /// A value for a setter: numbers and bools as `num`, strings as `text`
@@ -217,6 +219,42 @@ pub(crate) fn fans(doc: &Json, out: &mut Out) {
     }
 }
 
+/// `chipTrims`: an array of whole MHz, each within the ramp's limit, for
+/// at most its number of chips; stored as "a,b,c" (else ignored).
+pub(crate) fn chip_trims(v: &Json) -> Option<Vec<u8>> {
+    use crate::mining::asic::ramp::{MAX_CHIPS, MAX_TRIM_MHZ};
+    let items = v.as_array()?;
+    if items.len() > MAX_CHIPS {
+        return None;
+    }
+    let mut out = Vec::with_capacity(items.len());
+    for t in items {
+        let t = t.as_int()?;
+        if t.unsigned_abs() > MAX_TRIM_MHZ as u32 {
+            return None;
+        }
+        out.push(t.to_string());
+    }
+    Some(out.join(",").into_bytes())
+}
+
+/// The stored trims back as numbers (anything unreadable is 0).
+pub fn parse_chip_trims(s: &[u8]) -> Vec<i16> {
+    use crate::mining::asic::ramp::MAX_TRIM_MHZ;
+    if s.is_empty() {
+        return Vec::new();
+    }
+    s.split(|&c| c == b',')
+        .map(|t| {
+            std::str::from_utf8(t)
+                .ok()
+                .and_then(|t| t.trim().parse::<i16>().ok())
+                .unwrap_or(0)
+                .clamp(-MAX_TRIM_MHZ, MAX_TRIM_MHZ)
+        })
+        .collect()
+}
+
 /// ASIC values the handlers only take when not 0.
 pub(crate) fn nonzero(v: &Json) -> Option<u32> {
     uint(v, 0xffff).filter(|&n| n > 0)
@@ -225,6 +263,19 @@ pub(crate) fn nonzero(v: &Json) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chip_trims_round_trip_and_reject_bad_values() {
+        let j = |s: &str| crate::util::ajson::deserialize(s.as_bytes()).unwrap();
+        assert_eq!(chip_trims(&j("[0,15,-10,0]")).unwrap(), b"0,15,-10,0");
+        assert_eq!(parse_chip_trims(b"0,15,-10,0"), [0, 15, -10, 0]);
+        assert_eq!(chip_trims(&j("[]")).unwrap(), b"");
+        assert!(parse_chip_trims(b"").is_empty());
+        assert!(chip_trims(&j("[51]")).is_none());
+        assert!(chip_trims(&j("[1.5]")).is_none());
+        assert!(chip_trims(&j("\"5\"")).is_none());
+        assert_eq!(parse_chip_trims(b"7,x,99"), [7, 0, 50]);
+    }
 
     #[test]
     fn pid_and_fee_saturate() {

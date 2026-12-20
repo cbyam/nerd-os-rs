@@ -25,6 +25,7 @@ struct Fake {
     resume_ok: bool,
     mining_state: Option<MiningState>,
     ramping: bool,
+    trims: Vec<i16>,
 }
 
 impl Fake {
@@ -67,6 +68,12 @@ impl Env for Fake {
     }
     fn frequency_ramping(&mut self) -> bool {
         self.ramping
+    }
+    fn chip_trims(&mut self) -> Vec<i16> {
+        self.trims.clone()
+    }
+    fn set_chip_trims(&mut self, trims: &[i16]) {
+        self.rec(format!("trims {trims:?}"));
     }
     fn vr_frequency(&mut self) -> u32 {
         self.vr_hz
@@ -652,9 +659,10 @@ fn new_asic_settings_do_not_undo_a_fault() {
         f.set_board_error(error, 0);
         f.set_voltage(0.0);
         f.take();
-        // the user saves another voltage and frequency
+        // the user saves another voltage, frequency and trims
         f.mv += 20;
         f.mhz += 25;
+        f.trims = vec![10, 0];
         for _ in 0..3 {
             t.cycle(&mut f);
         }
@@ -662,7 +670,8 @@ fn new_asic_settings_do_not_undo_a_fault() {
         assert!(
             !l.iter()
                 .any(|s| (s.starts_with("voltage ") && s != "voltage 0")
-                    || s.starts_with("frequency ")),
+                    || s.starts_with("frequency ")
+                    || s.starts_with("trims ")),
             "error {error}: {l:?}"
         );
     }
@@ -685,4 +694,24 @@ fn a_board_without_chip_reads_trips_on_its_board_sensor() {
     assert!(f
         .take()
         .contains(&format!("error {ERROR_SENSOR_FAULT} 00000000")));
+}
+
+#[test]
+fn chip_trims_go_to_the_ramp_once_per_change() {
+    let t = PowerTask::new(false);
+    let mut f = running();
+    t.cycle(&mut f);
+    // none configured: nothing sent
+    assert!(!f.take().iter().any(|s| s.starts_with("trims ")));
+    let trims = |f: &mut Fake| -> Vec<String> {
+        f.take().into_iter().filter(|s| s.starts_with("trims ")).collect()
+    };
+    f.trims = vec![0, 15, -10, 0];
+    t.cycle(&mut f);
+    t.cycle(&mut f);
+    assert_eq!(trims(&mut f), ["trims [0, 15, -10]"]);
+    // all zero again: the chips go back to the chain's frequency
+    f.trims = vec![0, 0, 0, 0];
+    t.cycle(&mut f);
+    assert_eq!(trims(&mut f), ["trims []"]);
 }

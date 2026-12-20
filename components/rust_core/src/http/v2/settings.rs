@@ -10,7 +10,7 @@ use crate::http::json::*;
 use crate::http::reply::{send_doc, set_json};
 use crate::http::settings::num_f32;
 use crate::http::settings::{
-    boolean, fans, field, flag, nonzero, screen_off_secs, string, tenths, uint, Out, Setting as S,
+    boolean, chip_trims, fans, field, flag, nonzero, screen_off_secs, string, tenths, uint, Out, Setting as S,
     Write,
 };
 use crate::http::sources::{board, fan_settings, reload_settings};
@@ -59,6 +59,8 @@ pub struct V2Settings {
     pub abs_min_core_voltage: c_int,
     pub abs_max_core_voltage: c_int,
     pub frequency_options: Vec<u32>,
+    /// each chip's frequency trim (MHz), one per chip
+    pub chip_trims: Vec<i16>,
     pub voltage_options: Vec<u32>,
     pub pool_mode: u16,
     pub pool_balance: u16,
@@ -110,6 +112,10 @@ pub fn v2_settings(s: &V2Settings) -> Json {
         .int("ecoCoreVoltage", s.eco_core_voltage as i64)
         .int("absMinCoreVoltage", s.abs_min_core_voltage as i64)
         .int("absMaxCoreVoltage", s.abs_max_core_voltage as i64);
+    d.arr(
+        "chipTrims",
+        s.chip_trims.iter().map(|&t| Json::Num(crate::util::ajson::Num::I(t as i64))).collect(),
+    );
     d.arr("frequencyOptions", u32_list(&s.frequency_options))
         .arr("voltageOptions", u32_list(&s.voltage_options))
         .uint("poolMode", s.pool_mode as u64)
@@ -181,6 +187,7 @@ pub fn settings_v2(doc: &Json) -> Vec<Write> {
     out.text(S::Hostname, 0, string(f("hostname")));
     out.num(S::AsicVoltage, 0, nonzero(f("coreVoltage")));
     out.num(S::AsicFrequency, 0, nonzero(f("frequency")));
+    out.text(S::ChipTrims, 0, chip_trims(f("chipTrims")));
     out.num(S::AsicJobInterval, 0, nonzero(f("jobInterval")));
     out.num(
         S::StratumDifficulty,
@@ -328,6 +335,11 @@ pub(crate) fn v2_settings_doc() -> crate::util::ajson::Json {
     v.mempool_url = Some(mempool_url);
     v.ntp_dhcp = cfg::ntp_dhcp();
     v.header_info = cfg::header_info();
+    v.chip_trims = {
+        let mut t = cfg::chip_trims();
+        t.resize(b.asic_count.max(0) as usize, 0);
+        t
+    };
 
     v.flip_screen = b.flip_screen;
     v.invert_screen = cfg::invert_screen();

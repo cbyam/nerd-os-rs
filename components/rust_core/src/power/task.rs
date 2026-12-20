@@ -69,6 +69,10 @@ pub trait Env {
     fn set_asic_frequency(&mut self, mhz: f32) -> bool;
     /// The ramp has not reached the requested frequency yet.
     fn frequency_ramping(&mut self) -> bool;
+    /// Each chip's frequency trim in MHz as configured (chain order).
+    fn chip_trims(&mut self) -> Vec<i16>;
+    /// Hands the trims to the ramp (returns at once).
+    fn set_chip_trims(&mut self, trims: &[i16]);
     fn vr_frequency(&mut self) -> u32;
     fn set_vr_frequency(&mut self, hz: u32);
     fn request_chip_temps(&mut self);
@@ -134,6 +138,8 @@ fn load(a: &AtomicU32) -> f32 {
 struct Last {
     core_voltage: u16,
     asic_frequency: u16,
+    /// the chip trims handed to the ramp (no trailing zeros)
+    chip_trims: Vec<i16>,
     vr_frequency: u32,
     /// the 15 s buck telemetry request (due at the first telemetry read)
     telemetry_due: Option<u64>,
@@ -252,6 +258,15 @@ impl PowerTask {
                 log!(Error, TAG, "pll setting not found for {mhz}MHz");
             }
             last.asic_frequency = mhz;
+        }
+        let mut trims = env.chip_trims();
+        while trims.last() == Some(&0) {
+            trims.pop();
+        }
+        if trims != last.chip_trims {
+            log!(Info, TAG, "setting chip frequency trims {trims:?}");
+            env.set_chip_trims(&trims);
+            last.chip_trims = trims;
         }
         let hz = env.vr_frequency();
         if hz != last.vr_frequency {

@@ -97,6 +97,11 @@ struct State {
     address_interval: u8,
 }
 
+/// The address of chip `index` in chain order (set by init).
+pub fn chip_address(index: usize, interval: u8) -> u8 {
+    (index as u8).wrapping_mul(interval)
+}
+
 pub struct Driver {
     chip: Chip,
     state: Mutex<State>,
@@ -213,6 +218,18 @@ impl Driver {
         let mut s = self.state();
         s.current_frequency = target;
         s.actual_frequency = pll.actual;
+        true
+    }
+
+    /// Sets the PLL of chip `index` (in chain order) alone to `target` MHz;
+    /// false if there are no settings for it. The chain's frequency stays
+    /// as it is: the next broadcast sets this chip with the others again.
+    pub fn send_chip_frequency(&self, uart: &mut impl Uart, index: usize, target: f32) -> bool {
+        let Some(mut pll) = pll_settings(target) else {
+            return false;
+        };
+        pll.data[0] = chip_address(index, self.address_interval());
+        self.send(uart, CMD_WRITE_SINGLE, &pll.data);
         true
     }
 
@@ -409,7 +426,7 @@ impl Driver {
         };
         self.set_address_interval(interval);
         for i in 0..chips {
-            let addr = (i as u8).wrapping_mul(interval);
+            let addr = chip_address(i as usize, interval);
             self.send(
                 uart,
                 TYPE_CMD | GROUP_SINGLE | CMD_SETADDRESS,

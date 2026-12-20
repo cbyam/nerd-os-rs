@@ -601,6 +601,8 @@ fn v2_settings() {
             eco_core_voltage: r.below(1400) as c_int,
             abs_min_core_voltage: r.below(1400) as c_int,
             abs_max_core_voltage: r.below(1400) as c_int,
+            // fixed, not drawn: the random stream stays that of the C++ fixture
+            chip_trims: vec![0, 5, -5, 0],
             frequency_options: freqs.clone(),
             voltage_options: volts.clone(),
             pool_mode: r.below(3) as u16,
