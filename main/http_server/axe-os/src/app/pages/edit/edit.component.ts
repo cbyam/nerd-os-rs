@@ -324,6 +324,7 @@ export class EditComponent implements OnInit {
           invertFanPolarity: [info.invertFanPolarity == 1, [Validators.required]],
           pidUseMax: [info.pidUseMax ?? true],
           manualFanSpeed: [info.fans[0]?.manualSpeed ?? 100, [Validators.required]],
+          pidMinSpeed: [info.fans[0]?.minSpeed ?? 15, [Validators.min(0), Validators.max(100), Validators.required]],
           overheat_temp: [info.fans[0]?.overheatTemp ?? 70, [
             Validators.min(40),
             Validators.max(90),
@@ -341,6 +342,7 @@ export class EditComponent implements OnInit {
           fan1ManualSpeed: [fan1cfg?.manualSpeed ?? 100, [Validators.min(0), Validators.max(100), Validators.required]],
           fan1OverheatTemp: [fan1cfg?.overheatTemp ?? 70, [Validators.min(40), Validators.max(90), Validators.required]],
           fan1PidTargetTemp: [fan1cfg?.pid?.targetTemp ?? 65, [Validators.min(30), Validators.max(80), Validators.required]],
+          fan1PidMinSpeed: [fan1cfg?.minSpeed ?? 15, [Validators.min(0), Validators.max(100), Validators.required]],
           fan1PidP: [fan1cfg?.pid?.p ?? 6, [Validators.min(0), Validators.max(100), Validators.required]],
           fan1PidI: [fan1cfg?.pid?.i ?? 0.1, [Validators.min(0), Validators.max(10), Validators.required]],
           fan1PidD: [fan1cfg?.pid?.d ?? 10, [Validators.min(0), Validators.max(100), Validators.required]],
@@ -385,18 +387,21 @@ export class EditComponent implements OnInit {
     if (mode === 0) {
       enable('manualFanSpeed');
       disable('pidTargetTemp');
+      disable('pidMinSpeed');
       disable('pidP');
       disable('pidI');
       disable('pidD');
     } else if (mode === 1) {
       disable('manualFanSpeed');
       disable('pidTargetTemp');
+      disable('pidMinSpeed');
       disable('pidP');
       disable('pidI');
       disable('pidD');
     } else if (mode === 2) {
       disable('manualFanSpeed');
       enable('pidTargetTemp');
+      enable('pidMinSpeed');
       if (this.supportLevel >= 1) {
         enable('pidP');
         enable('pidI');
@@ -419,6 +424,7 @@ export class EditComponent implements OnInit {
       enable('fan1OverheatTemp');
       disable('fan1ManualSpeed');
       disable('fan1PidTargetTemp');
+      disable('fan1PidMinSpeed');
       disable('fan1PidP');
       disable('fan1PidI');
       disable('fan1PidD');
@@ -427,6 +433,7 @@ export class EditComponent implements OnInit {
       enable('fan1ManualSpeed');
       enable('fan1OverheatTemp');
       disable('fan1PidTargetTemp');
+      disable('fan1PidMinSpeed');
       disable('fan1PidP');
       disable('fan1PidI');
       disable('fan1PidD');
@@ -435,6 +442,7 @@ export class EditComponent implements OnInit {
       disable('fan1ManualSpeed');
       enable('fan1OverheatTemp');
       enable('fan1PidTargetTemp');
+      enable('fan1PidMinSpeed');
       if (this.supportLevel >= 1) {
         enable('fan1PidP');
         enable('fan1PidI');
@@ -453,6 +461,7 @@ export class EditComponent implements OnInit {
       {
         mode: f.autofanspeed,
         manualSpeed: f.manualFanSpeed,
+        minSpeed: f.pidMinSpeed,
         overheatTemp: f.overheat_temp,
         pid: { targetTemp: f.pidTargetTemp, p: f.pidP, i: f.pidI, d: f.pidD }
       }
@@ -461,6 +470,7 @@ export class EditComponent implements OnInit {
       fans.push({
         mode: f.fan1Mode,
         manualSpeed: f.fan1ManualSpeed,
+        minSpeed: f.fan1PidMinSpeed,
         overheatTemp: f.fan1OverheatTemp,
         pid: { targetTemp: f.fan1PidTargetTemp, p: f.fan1PidP, i: f.fan1PidI, d: f.fan1PidD }
       });
@@ -476,8 +486,8 @@ export class EditComponent implements OnInit {
   public profileSettings = (): Observable<IProfileSettings> => {
     const fields = [
       'frequency', 'coreVoltage',
-      'autofanspeed', 'manualFanSpeed', 'overheat_temp', 'pidTargetTemp', 'pidP', 'pidI', 'pidD',
-      'fan1Mode', 'fan1ManualSpeed', 'fan1OverheatTemp', 'fan1PidTargetTemp', 'fan1PidP', 'fan1PidI', 'fan1PidD',
+      'autofanspeed', 'manualFanSpeed', 'overheat_temp', 'pidTargetTemp', 'pidP', 'pidI', 'pidD', 'pidMinSpeed',
+      'fan1Mode', 'fan1ManualSpeed', 'fan1OverheatTemp', 'fan1PidTargetTemp', 'fan1PidP', 'fan1PidI', 'fan1PidD', 'fan1PidMinSpeed',
     ];
     if (fields.some(n => this.form.controls[n]?.invalid)) {
       this.toastrService.danger(this.translate.instant('PROFILES.INVALID'), this.translate.instant('COMMON.ERROR'));
@@ -505,7 +515,7 @@ export class EditComponent implements OnInit {
       frequency: n(s.frequency),
       coreVoltage: n(s.coreVoltage),
       fans: (s.fans ?? []).map(f => ({
-        mode: n(f.mode), manualSpeed: n(f.manualSpeed), overheatTemp: n(f.overheatTemp),
+        mode: n(f.mode), manualSpeed: n(f.manualSpeed), minSpeed: n(f.minSpeed), overheatTemp: n(f.overheatTemp),
         pid: [n(f.pid?.targetTemp), n(f.pid?.p), n(f.pid?.i), n(f.pid?.d)],
       })),
     });
@@ -524,13 +534,14 @@ export class EditComponent implements OnInit {
     set('frequency', s.frequency);
     set('coreVoltage', s.coreVoltage);
     const names = [
-      ['autofanspeed', 'manualFanSpeed', 'overheat_temp', 'pidTargetTemp', 'pidP', 'pidI', 'pidD'],
-      ['fan1Mode', 'fan1ManualSpeed', 'fan1OverheatTemp', 'fan1PidTargetTemp', 'fan1PidP', 'fan1PidI', 'fan1PidD'],
+      ['autofanspeed', 'manualFanSpeed', 'overheat_temp', 'pidTargetTemp', 'pidP', 'pidI', 'pidD', 'pidMinSpeed'],
+      ['fan1Mode', 'fan1ManualSpeed', 'fan1OverheatTemp', 'fan1PidTargetTemp', 'fan1PidP', 'fan1PidI', 'fan1PidD', 'fan1PidMinSpeed'],
     ];
     (s.fans ?? []).slice(0, this.fanCount).forEach((f, i) => {
-      const [mode, manual, overheat, target, p, ii, d] = names[i];
+      const [mode, manual, overheat, target, p, ii, d, min] = names[i];
       set(mode, f.mode);
       set(manual, f.manualSpeed);
+      set(min, f.minSpeed);
       set(overheat, f.overheatTemp);
       set(target, f.pid?.targetTemp);
       set(p, f.pid?.p);

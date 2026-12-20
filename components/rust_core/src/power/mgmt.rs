@@ -183,6 +183,7 @@ fn fan_config() -> ([ChannelConfig; MAX_FANS], bool) {
         p: 600,
         i: 10,
         d: 1000,
+        min_speed: crate::power::fan_control::DEFAULT_MIN_SPEED,
     }; MAX_FANS];
     let n = (sys::bapi_num_fans().max(0) as usize).min(MAX_FANS);
     for (ch, c) in cfg.iter_mut().enumerate().take(n) {
@@ -202,6 +203,7 @@ fn fan_config() -> ([ChannelConfig; MAX_FANS], bool) {
         c.p = config::get_u16(key(b"pid_p", b"fan1_pid_p"), pid[1]);
         c.i = config::get_u16(key(b"pid_i", b"fan1_pid_i"), pid[2]);
         c.d = config::get_u16(key(b"pid_d", b"fan1_pid_d"), pid[3]);
+        c.min_speed = crate::config::cfg::fan_min_speed(ch);
     }
     (cfg, pid_use_max)
 }

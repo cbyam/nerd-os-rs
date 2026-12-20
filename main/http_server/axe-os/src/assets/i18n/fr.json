@@ -174,6 +174,7 @@
     "AUTO_FAN": "Contrôle Auto du Ventilateur",
     "TEMPERATURE_TARGET": "Température Cible",
     "TARGET_TEMP": "Temp Cible (°C)",
+    "MIN_FAN_SPEED": "Vitesse minimale du ventilateur (%)",
     "SHUTDOWN_TEMP": "Température d'Arrêt",
     "POWER_LIMIT": "Limite de Puissance",
     "HOSTNAME": "Nom d'hôte",

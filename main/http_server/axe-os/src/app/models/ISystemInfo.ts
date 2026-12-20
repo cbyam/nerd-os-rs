@@ -78,6 +78,7 @@ export interface ISystemInfo {
         label?: string,
         mode: number,
         manualSpeed: number,
+        minSpeed?: number,
         overheatTemp: number,
         rpm: number,
         speedPerc: number,

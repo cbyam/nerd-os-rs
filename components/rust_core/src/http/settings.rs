@@ -89,6 +89,8 @@ pub enum Setting {
     GbtBlockSize = 67,
     NtpDhcp = 68,
     HeaderInfo = 69,
+    /// index: fan channel; the PID's lowest speed in %
+    FanMinSpeed = 70,
 }
 
 /// A value for a setter: numbers and bools as `num`, strings as `text`
@@ -200,6 +202,7 @@ pub(crate) fn fans(doc: &Json, out: &mut Out) {
             ch,
             uint(field(fan, "overheatTemp"), 0xffff),
         );
+        out.num(S::FanMinSpeed, ch, uint(field(fan, "minSpeed"), 100));
         let pid = field(fan, "pid");
         if pid.is_object() {
             out.num(

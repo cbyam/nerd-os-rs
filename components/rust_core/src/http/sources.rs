@@ -53,6 +53,7 @@ pub(crate) fn fan_settings(b: &BoardInfo, ch: usize) -> FanInfo {
         label: Some(b.fan_labels[ch].into()),
         mode: b.fan_mode[ch],
         manual_speed: cfg::fan_manual_speed(ch),
+        min_speed: cfg::fan_min_speed(ch),
         overheat_temp: cfg::fan_overheat_temp(ch),
         rpm: 0,
         speed_perc: 0,

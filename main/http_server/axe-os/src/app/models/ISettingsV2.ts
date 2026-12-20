@@ -11,6 +11,8 @@ export interface ISettingsV2Fan {
     label?: string;
     mode: number;
     manualSpeed: number;
+    /** the PID's lowest speed in % */
+    minSpeed?: number;
     overheatTemp: number;
     pid: ISettingsV2FanPid;
 }

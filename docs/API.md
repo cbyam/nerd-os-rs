@@ -298,6 +298,7 @@ Full device configuration. Used by the Settings page.
       "label": "ASIC",
       "mode": 1,
       "manualSpeed": 75,
+      "minSpeed": 15,
       "overheatTemp": 75,
       "pid": { "targetTemp": 55, "p": 5.0, "i": 0.1, "d": 1.0 }
     }
@@ -376,6 +377,7 @@ Accepts the same structure as `GET /api/v2/settings`. Pool settings use the `poo
     {
       "mode": 1,
       "manualSpeed": 75,
+      "minSpeed": 30,
       "overheatTemp": 75,
       "pid": { "targetTemp": 55, "p": 5.0, "i": 0.1, "d": 1.0 }
     }
@@ -453,7 +455,7 @@ Settings a profile may hold (names as in `PATCH /api/v2/settings`; other members
 |---|---|---|
 | `frequency` | number | ASIC frequency in MHz (> 0) |
 | `coreVoltage` | number | core voltage in mV (> 0) |
-| `fans` | array | up to 2 channels: `mode`, `manualSpeed`, `overheatTemp`, `pid` (`targetTemp`, `p`, `i`, `d`) |
+| `fans` | array | up to 2 channels: `mode`, `manualSpeed`, `minSpeed`, `overheatTemp`, `pid` (`targetTemp`, `p`, `i`, `d`) |
 
 #### `GET /api/v2/profiles`
 
