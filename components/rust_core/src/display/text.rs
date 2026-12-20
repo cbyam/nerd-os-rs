@@ -25,6 +25,32 @@ pub fn hashrate(ghs: f32) -> String {
     }
 }
 
+/// The hashrate and its unit, for the screens that draw the unit as a
+/// label: GH/s as [`hashrate`] below 1000 GH/s, TH/s with two decimals from
+/// there.
+pub fn hashrate_scaled(ghs: f32) -> (String, &'static str) {
+    if ghs >= 1000.0 {
+        (format!("{:.2}", ghs / 1000.0), "TH/s")
+    } else {
+        (hashrate(ghs), "GH/s")
+    }
+}
+
+/// The two color bytes of pixel (`x`, `y`) of a `w`×`h` LVGL image (true
+/// color, with or without an alpha byte per pixel), in the byte order LVGL
+/// keeps colors in; None outside the image or for another format.
+pub fn image_pixel(data: &[u8], w: usize, h: usize, x: usize, y: usize) -> Option<[u8; 2]> {
+    if x >= w || y >= h || w * h == 0 {
+        return None;
+    }
+    let bpp = data.len() / (w * h);
+    if !(2..=3).contains(&bpp) {
+        return None;
+    }
+    let i = (y * w + x) * bpp;
+    Some([*data.get(i)?, *data.get(i + 1)?])
+}
+
 /// J/TH from watts and GH/s ("n/a" without hashrate).
 pub fn efficiency(power: f32, ghs: f32) -> String {
     let th = ghs / 1000.0;
@@ -73,11 +99,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn image_pixels() {
+        // 2×2, true color with alpha: 3 bytes a pixel
+        let a = [1, 2, 255, 3, 4, 255, 5, 6, 255, 7, 8, 255];
+        assert_eq!(image_pixel(&a, 2, 2, 1, 1), Some([7, 8]));
+        assert_eq!(image_pixel(&a, 2, 2, 0, 1), Some([5, 6]));
+        // without alpha: 2 bytes a pixel
+        let b = [1, 2, 3, 4, 5, 6, 7, 8];
+        assert_eq!(image_pixel(&b, 2, 2, 1, 0), Some([3, 4]));
+        // outside, empty, unknown format
+        assert_eq!(image_pixel(&a, 2, 2, 2, 0), None);
+        assert_eq!(image_pixel(&[], 0, 0, 0, 0), None);
+        assert_eq!(image_pixel(&[0; 16], 2, 2, 0, 0), None);
+    }
+
+    #[test]
     fn like_the_former_snprintf() {
         assert_eq!(hashrate(11172.4), "11172");
         assert_eq!(hashrate(11172.5), "11173");
         assert_eq!(hashrate(9968.62), "9968.6");
         assert_eq!(hashrate(0.0), "0.0");
+        assert_eq!(hashrate_scaled(5620.53), ("5.62".into(), "TH/s"));
+        assert_eq!(hashrate_scaled(1000.0), ("1.00".into(), "TH/s"));
+        assert_eq!(hashrate_scaled(999.9), ("999.9".into(), "GH/s"));
+        assert_eq!(hashrate_scaled(0.0), ("0.0".into(), "GH/s"));
         assert_eq!(efficiency(138.0, 10706.0), "12.9");
         assert_eq!(efficiency(5.0, 0.0), "n/a");
         assert_eq!(watts(137.0), "137.000W");
