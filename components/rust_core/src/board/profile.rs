@@ -102,6 +102,9 @@ pub enum BoardId {
     NerdOctaxeGamma,
     Q1370,
     Q1373,
+    /// BitLuck Nexus S1 (board version 1010): the NerdQAxe++ layout with
+    /// 4x BM1373, a 4-phase TPS53647 and its own power pins
+    NexusS1,
 }
 
 impl BoardId {
@@ -120,6 +123,7 @@ impl BoardId {
             9 => NerdOctaxeGamma,
             10 => Q1370,
             11 => Q1373,
+            12 => NexusS1,
             _ => return None,
         })
     }
@@ -155,6 +159,11 @@ static F_NOG_6PH: [u32; 12] = [525, 550, 575, 600, 625, 650, 675, 700, 725, 750,
 static V_NOG_6PH: [u32; 15] = [
     1120, 1130, 1140, 1150, 1160, 1170, 1180, 1190, 1200, 1210, 1220, 1230, 1240, 1250, 1260,
 ];
+/// Nexus S1: stock is 450 MHz / 950 mV (about 148 W); the envelope is
+/// stock plus 25 MHz and 50 mV (the owner's AxeForge and lode work on this
+/// board). 1050 mV drew about 185 W.
+static F_NEXUS: [u32; 9] = [300, 325, 350, 375, 391, 400, 425, 450, 475];
+static V_NEXUS: [u32; 11] = [900, 910, 920, 930, 940, 950, 960, 970, 980, 990, 1000];
 static F_Q1373: [u32; 11] = [250, 275, 300, 325, 350, 375, 400, 425, 475, 500, 550];
 static V_Q1373: [u32; 11] = [
     980, 990, 1000, 1010, 1020, 1030, 1040, 1050, 1060, 1070, 1080,
@@ -523,6 +532,48 @@ pub fn profile(board: BoardId, d: &Detect) -> Profile {
             }
         }
         Q1370 => q1370(),
+        NexusS1 => {
+            let (f, v): (&'static [u32], &'static [u32]) = (&F_NEXUS, &V_NEXUS);
+            Profile {
+                device_model: s(c"Nexus S1"),
+                mining_agent: s(c"Nexus S1"),
+                version: 1010,
+                asic_model: s(c"BM1373"),
+                asic_count: 4,
+                job_interval_ms: 500,
+                frequencies: f,
+                voltages: v,
+                // where AxeForge's tuner settled (10.8 TH/s, 133 W for 14.7
+                // days): at stock power the 12 V supply sags near 11 V
+                default_frequency: 391,
+                default_voltage_mv: 920,
+                abs_max_frequency: 475,
+                abs_min_voltage_mv: 900,
+                abs_max_voltage_mv: 1000,
+                // stock enumerates at the larger of 950 mV and the target
+                init_voltage_mv: 950,
+                // the stock firmware's regulator values: ~130 A at 450 MHz
+                num_phases: 4,
+                imax: 180,
+                ifault: 225.0,
+                vr_max_temp: 100.0,
+                // chips (raw TMP1075) and the regulator fan, which held 100 %
+                // at a 65 °C target on this board
+                pid: [pid(55), pid(72)],
+                fan_mode0: 2,
+                max_pin: 170.0,
+                min_pin: 50.0,
+                max_vin: 13.0,
+                min_vin: 11.0,
+                max_current_a: 15.0,
+                max_difficulty: 4096,
+                min_difficulty: 1024,
+                min_difficulty_dual_pool: 512,
+                vr_frequency: Chip::Bm1373.default_vr_frequency(),
+                tps53667: false,
+                ..nerdqaxeplus2()
+            }
+        }
         Q1373 => {
             let (f, v): (&'static [u32], &'static [u32]) = (&F_Q1373, &V_Q1373);
             let base = Profile {

@@ -43,6 +43,11 @@ use BoardId::*;
 const QAXE_VREG_EN: c_int = 10;
 const QAXE_LDO_EN: c_int = 13;
 const QAXE_ASIC_RST: c_int = 1;
+// Nexus S1: GPIO10/13 are its W5500's SPI and GPIO21 is not the CAN HAT;
+// GPIO3 is a strapping pin, driven only once the firmware runs
+const NEXUS_VREG_EN: c_int = 21;
+const NEXUS_LDO_EN: c_int = 3;
+const NEXUS_ASIC_RST: c_int = 1;
 // the NerdAxe family
 const AXE_PWR_EN: c_int = 10;
 const AXE_ASIC_RST: c_int = 1;
@@ -338,6 +343,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 fn tag(id: BoardId) -> &'static CStr {
     match id {
         Q1370 | Q1373 => c"q1370",
+        NexusS1 => c"nexus",
         NerdAxe => c"nerdaxe",
         NerdAxeGamma => c"nerdaxeGamma",
         NerdAxeGaia => c"nerdaxeGaia",
@@ -511,6 +517,7 @@ impl power::Hw for PowerHw<'_> {
             id if is_q1370(id) => {
                 self.hw.io.write(&mut Master, EXP_VREG, on);
             }
+            NexusS1 => gpio_set(NEXUS_VREG_EN, on),
             _ => gpio_set(QAXE_VREG_EN, on),
         }
     }
@@ -528,7 +535,14 @@ impl power::Hw for PowerHw<'_> {
                     "{}",
                     if on { "Enabled LDOs" } else { "Disable LDOs" }
                 );
-                gpio_set(QAXE_LDO_EN, on);
+                gpio_set(
+                    if id == NexusS1 {
+                        NEXUS_LDO_EN
+                    } else {
+                        QAXE_LDO_EN
+                    },
+                    on,
+                );
             }
         }
     }
@@ -537,6 +551,8 @@ impl power::Hw for PowerHw<'_> {
             self.hw.io.write(&mut Master, EXP_ASIC_RESET, released);
         } else if is_axe(self.id) {
             gpio_set(AXE_ASIC_RST, released);
+        } else if self.id == NexusS1 {
+            gpio_set(NEXUS_ASIC_RST, released);
         } else {
             gpio_set(QAXE_ASIC_RST, released);
         }
@@ -785,6 +801,18 @@ impl Board {
             return true;
         }
 
+        if id == NexusS1 {
+            // off first, like the stock firmware: a floating enable is the
+            // risk. No CAN extension (GPIO21 is the regulator enable) and no
+            // NerdQAxe++ rev7 probe.
+            gpio_output(NEXUS_VREG_EN, false);
+            gpio_output(NEXUS_LDO_EN, false);
+            gpio_output(NEXUS_ASIC_RST, false);
+            crate::drivers::emc2302::init(&mut crate::drivers::i2c::Master, fan_invert);
+            self.set_fan_speed(fan_perc);
+            self.set_fan_speed(fan_perc);
+            return true;
+        }
         // the CAN extension: FXL6408 + transceiver on GPIO21/16; pin 5 low
         // (DIP switch) = slave
         {
@@ -1406,7 +1434,9 @@ impl Board {
         let hw = self.hw();
         match id {
             NerdAxeGaia => Some(GAIA_ETH),
-            NerdAxe | NerdAxeGamma | Q1370 | Q1373 => None,
+            // Nexus S1: its W5500 is on board (SPI 11/13/12, CS 10), not on
+            // the HAT pins, whose chip select GPIO21 is its regulator enable
+            NerdAxe | NerdAxeGamma | Q1370 | Q1373 | NexusS1 => None,
             // the CAN HAT uses GPIO16/21; the temperature muxes' select
             // lines are GPIO2/12 (SCLK/MOSI)
             _ if hw.has_can_ext => None,
@@ -1430,6 +1460,7 @@ impl Board {
     pub fn has_can_extension(&self) -> bool {
         match self.id() {
             Q1370 | Q1373 => true,
+            NexusS1 => false,
             id if is_axe(id) => false,
             _ => self.hw().has_can_ext,
         }
@@ -1484,6 +1515,7 @@ impl Board {
     pub fn can_pins(&self) -> (c_int, c_int) {
         match self.id() {
             Q1370 | Q1373 => (1, 10),
+            NexusS1 => (-1, -1),
             id if is_axe(id) => (-1, -1),
             _ => (21, 16),
         }
@@ -1593,7 +1625,7 @@ pub mod api {
         match b().id() {
             NerdAxe => 0,
             NerdQAxePlus | NerdOctaxePlus => 1,
-            NerdAxeGaia | Q1373 => 3,
+            NerdAxeGaia | Q1373 | NexusS1 => 3,
             _ => 2,
         }
     }
@@ -1859,6 +1891,39 @@ mod tests {
             let hw = b.hw();
             assert_eq!(b.state().variant(&hw), v);
         }
+    }
+
+    #[test]
+    fn nexus_s1() {
+        let b = board(NexusS1);
+        // never the HAT probe or the CAN transceiver: GPIO21 is its
+        // regulator enable
+        assert_eq!(b.eth_pins(), None);
+        assert!(!b.has_ethernet());
+        assert!(!b.has_can_extension());
+        assert_eq!(b.can_pins(), (-1, -1));
+        assert!(!is_q1370(NexusS1) && !is_axe(NexusS1) && !is_plus2_family(NexusS1));
+        {
+            let hw = b.hw();
+            assert_eq!(b.state().variant(&hw), Variant::Classic);
+            assert!(matches!(hw.buck, Buck::Tps536x7(_)));
+        }
+        let s = b.state();
+        assert_eq!(s.p.asic_model, c"BM1373");
+        assert_eq!((s.p.num_phases, s.p.imax, s.p.ifault), (4, 180, 225.0));
+        assert_eq!((s.asic_frequency, s.asic_voltage_mv), (391, 920));
+        assert_eq!((s.p.abs_max_frequency, s.p.abs_max_voltage_mv), (475, 1000));
+        assert_eq!(s.p.init_voltage_mv, 950);
+        // every offered setting is inside the limits
+        assert!(s
+            .p
+            .frequencies
+            .iter()
+            .all(|&f| f as c_int <= s.p.abs_max_frequency));
+        assert!(s.p.voltages.iter().all(|&v| {
+            (s.p.abs_min_voltage_mv..=s.p.abs_max_voltage_mv).contains(&(v as c_int))
+        }));
+        assert_eq!(s.p.eco_frequency, 0);
     }
 
     #[test]

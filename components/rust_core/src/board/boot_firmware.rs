@@ -128,6 +128,7 @@ fn board_id() -> Option<crate::board::profile::BoardId> {
         "NERDOCTAXEGAMMA" => NerdOctaxeGamma,
         "Q1370" => Q1370,
         "Q1373" => Q1373,
+        "NEXUSS1" => NexusS1,
         _ => return None,
     })
 }

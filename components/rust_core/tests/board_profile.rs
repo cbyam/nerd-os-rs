@@ -90,12 +90,15 @@ fn profiles_match_the_former_constructors() {
 }
 
 /// The board numbers of the C API (`board_profile()`): 11 is the Q1373,
-/// outside 0..12 none.
+/// 12 the Nexus S1 (no C counterpart, so not in the golden file), outside
+/// 0..13 none.
 #[test]
 fn board_numbers() {
     let p = profile(BoardId::from_int(11).unwrap(), &Detect::default());
     assert_eq!(s(p.device_model), "Q1373");
-    for b in [-1, 12, 1000] {
+    let p = profile(BoardId::from_int(12).unwrap(), &Detect::default());
+    assert_eq!(s(p.device_model), "Nexus S1");
+    for b in [-1, 13, 1000] {
         assert!(BoardId::from_int(b).is_none());
     }
 }
