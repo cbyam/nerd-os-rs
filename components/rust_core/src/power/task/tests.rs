@@ -588,6 +588,33 @@ fn a_stalled_fan_cuts_the_voltage() {
 }
 
 #[test]
+fn new_asic_settings_do_not_undo_a_fault() {
+    for error in [ERROR_FAN_FAULT, ERROR_SENSOR_FAULT] {
+        let t = PowerTask::new(false);
+        let mut f = running();
+        t.cycle(&mut f);
+        f.take();
+        // tripped: the voltage is off
+        f.set_board_error(error, 0);
+        f.set_voltage(0.0);
+        f.take();
+        // the user saves another voltage and frequency
+        f.mv += 20;
+        f.mhz += 25;
+        for _ in 0..3 {
+            t.cycle(&mut f);
+        }
+        let l = f.take();
+        assert!(
+            !l.iter()
+                .any(|s| (s.starts_with("voltage ") && s != "voltage 0")
+                    || s.starts_with("frequency ")),
+            "error {error}: {l:?}"
+        );
+    }
+}
+
+#[test]
 fn a_board_without_chip_reads_trips_on_its_board_sensor() {
     // the NerdQAxe++: no chip-internal temperatures, one board sensor
     let t = PowerTask::new(false);

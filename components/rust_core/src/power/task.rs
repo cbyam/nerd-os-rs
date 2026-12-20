@@ -220,6 +220,11 @@ impl PowerTask {
         if env.is_shutdown() || !env.is_initialized() {
             return;
         }
+        // a hardware error cut the voltage: new settings must not power the
+        // chips again (a resume clears the error and applies them)
+        if hardware_error(env) {
+            return;
+        }
         let mhz = env.asic_frequency();
         let mv = env.asic_voltage_millis();
         if mv != last.core_voltage {
