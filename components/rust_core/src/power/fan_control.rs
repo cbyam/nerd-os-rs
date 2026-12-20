@@ -212,6 +212,8 @@ struct Stall {
     /// cycles under [`STALL_RPM`] since the kick
     slow: u32,
     stalled: bool,
+    /// the duty driven last cycle: the RPM read now is the answer to it
+    last: u16,
 }
 
 #[derive(Default)]
@@ -450,6 +452,19 @@ fn stall_step(
     rpm: u16,
     any_stalled: bool,
 ) -> u16 {
+    let duty = stall_check(st, ch, cy, want, rpm, any_stalled);
+    st.last = duty;
+    duty
+}
+
+fn stall_check(
+    st: &mut Stall,
+    ch: usize,
+    cy: StallCycles,
+    want: u16,
+    rpm: u16,
+    any_stalled: bool,
+) -> u16 {
     if rpm >= STALL_RPM {
         st.seen = true;
     }
@@ -460,7 +475,9 @@ fn stall_step(
     } else {
         want
     };
-    let slow = st.seen && duty >= STALL_MIN_PERC && rpm < STALL_RPM;
+    // a fan driven below the check's duty last cycle (stopped on purpose, or
+    // barely turning) is still spinning up: no kick and no raised floor
+    let slow = st.seen && duty >= STALL_MIN_PERC && st.last >= STALL_MIN_PERC && rpm < STALL_RPM;
     if st.kick > 0 {
         st.kick -= 1;
         if st.kicked && !slow {
@@ -638,6 +655,34 @@ mod tests {
         assert_eq!(run(&fc, &mut f, 1), [[100, 100]]);
         fc.clear_faults();
         assert!(!fc.stalled(1));
+    }
+
+    #[test]
+    fn a_fan_starting_from_a_stop_is_not_a_stall() {
+        let (fc, mut f) = checked(40);
+        run(&fc, &mut f, 4);
+        // switched off: it stops
+        fc.load(manual(0), false);
+        run(&fc, &mut f, 1);
+        f.rpm = [0, 0];
+        run(&fc, &mut f, 3);
+        // back on: the first read still shows the stop
+        fc.load(manual(30), false);
+        assert_eq!(run(&fc, &mut f, 1), [[30, 30]]);
+        f.rpm = [1500, 1500];
+        assert_eq!(run(&fc, &mut f, 3), [[30, 30]; 3]);
+        assert!(!fc.stalled(0));
+        // the same from 0 % straight to 100 % (an overheat): no 60 % floor after
+        fc.load(manual(0), false);
+        run(&fc, &mut f, 1);
+        f.rpm = [0, 0];
+        run(&fc, &mut f, 2);
+        fc.load(manual(100), false);
+        run(&fc, &mut f, 1);
+        f.rpm = [2500, 2500];
+        run(&fc, &mut f, 2);
+        fc.load(manual(30), false);
+        assert_eq!(run(&fc, &mut f, 2), [[30, 30]; 2]);
     }
 
     #[test]
