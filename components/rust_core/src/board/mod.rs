@@ -986,6 +986,16 @@ impl Board {
 
     /// `initAsics()`
     pub fn init_asics(&self) -> bool {
+        if cfg!(chips_off) {
+            // a bring-up build (CHIPS_OFF=1): the regulator is never set up
+            // and its enable, the LDOs and the reset stay low
+            log!(
+                Warn,
+                tag(self.id()),
+                "CHIPS_OFF build: not powering the ASICs"
+            );
+            return false;
+        }
         let (id, params) = {
             let s = self.state();
             let init_voltage_mv = match s.id {

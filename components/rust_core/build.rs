@@ -44,6 +44,12 @@ fn sdkconfig() {
     use std::fmt::Write;
     println!("cargo:rerun-if-env-changed=RUST_CORE_SDKCONFIG");
     println!("cargo:rerun-if-env-changed=BOARD");
+    // CHIPS_OFF=1: a bring-up build that never powers the ASICs
+    println!("cargo:rerun-if-env-changed=CHIPS_OFF");
+    println!("cargo:rustc-check-cfg=cfg(chips_off)");
+    if std::env::var("CHIPS_OFF").is_ok_and(|v| v == "1") {
+        println!("cargo:rustc-cfg=chips_off");
+    }
     // the firmware: the project's sdkconfig; the host: the defaults and the
     // values they leave to Kconfig (host/sdkconfig.host)
     let text = match std::env::var("RUST_CORE_SDKCONFIG") {
