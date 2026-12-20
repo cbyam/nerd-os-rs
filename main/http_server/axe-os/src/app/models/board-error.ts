@@ -1,4 +1,4 @@
-// Mirrors Board::Error enum order from board.h
+// Mirrors `system::error` in components/rust_core/src/system.rs
 export const BOARD_ERROR_STRINGS: Record<number, string> = {
   0: '',
   1: 'MINER OVERHEATED',
@@ -6,7 +6,13 @@ export const BOARD_ERROR_STRINGS: Record<number, string> = {
   3: 'PSU FAULT',
   4: 'CURRENT PROTECTION',
   5: 'VOLTAGE PROTECTION',
+  6: 'VERIFY FAILED',
+  7: 'TEMP SENSOR FAULT',
+  8: 'FAN FAULT',
 };
+
+/** The hardware protection errors; 6 (coinbase verification) is not one. */
+const HARDWARE_BOARD_ERRORS = [1, 2, 3, 4, 5, 7, 8];
 
 export function boardErrorStr(code: number | undefined): string {
   if (!code) return '';
@@ -18,7 +24,7 @@ export function hardwareBoardErrorHint(code: number | undefined): string {
   return `HOME.BOARD_ERROR_HINT_${code}`;
 }
 
-/** The hardware protection errors (1..5) as text; '' for none or another error. */
+/** A hardware protection error as text; '' for none or another error. */
 export function hardwareBoardError(code: number | undefined): string {
-  return code && code >= 1 && code <= 5 ? boardErrorStr(code) : '';
+  return code && HARDWARE_BOARD_ERRORS.includes(code) ? boardErrorStr(code) : '';
 }

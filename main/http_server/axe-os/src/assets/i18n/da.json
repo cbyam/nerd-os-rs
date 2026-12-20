@@ -95,6 +95,8 @@
     "BOARD_ERROR_HINT_3": "strømforsyningen er uden for området (ingen, for høj eller for lav indgangsspænding eller for høj indgangsstrøm), og ASIC-spændingen blev slukket. Tjek strømforsyning, stik og kabler, og genstart derefter mineren.",
     "BOARD_ERROR_HINT_4": "spændingsregulatoren slukkede på grund af overstrøm. Sænk frekvens/spænding, og genstart derefter mineren.",
     "BOARD_ERROR_HINT_5": "spændingsregulatoren slukkede, fordi dens udgangsspænding var uden for området. Tjek indstillingen af kernespændingen, og genstart derefter mineren.",
+    "BOARD_ERROR_HINT_7": "chippenes temperaturføler svarer ikke længere, så ASIC-spændingen blev slukket (blæserne kører 100 %). Tjek følerens forbindelse, og genstart derefter mineren.",
+    "BOARD_ERROR_HINT_8": "en blæser er holdt op med at dreje, så ASIC-spændingen blev slukket (de andre blæsere kører 100 %). Tjek blæseren og dens kabel, og genstart derefter mineren.",
     "BLOCK_FOUND": "Blok fundet!",
     "BLOCK_DISMISS": "YAY 🥳",
     "MINING_PAUSED": "Mining sat på pause",

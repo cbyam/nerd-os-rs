@@ -95,6 +95,8 @@
     "BOARD_ERROR_HINT_3": "zasilanie jest poza zakresem (brak, zbyt wysokie lub zbyt niskie napięcie wejściowe albo zbyt duży prąd wejściowy) i napięcie ASIC zostało wyłączone. Sprawdź zasilacz, wtyczkę i kable, a następnie uruchom ponownie koparkę.",
     "BOARD_ERROR_HINT_4": "regulator napięcia wyłączył się z powodu przetężenia. Obniż częstotliwość/napięcie, a następnie uruchom ponownie koparkę.",
     "BOARD_ERROR_HINT_5": "regulator napięcia wyłączył się, ponieważ jego napięcie wyjściowe było poza zakresem. Sprawdź ustawienie napięcia rdzenia, a następnie uruchom ponownie koparkę.",
+    "BOARD_ERROR_HINT_7": "czujnik temperatury chipów przestał odpowiadać, więc napięcie ASIC zostało wyłączone (wentylatory pracują na 100%). Sprawdź podłączenie czujnika, a następnie uruchom ponownie koparkę.",
+    "BOARD_ERROR_HINT_8": "wentylator przestał się obracać, więc napięcie ASIC zostało wyłączone (pozostałe wentylatory pracują na 100%). Sprawdź wentylator i jego przewód, a następnie uruchom ponownie koparkę.",
     "BLOCK_FOUND": "Znaleziono blok!",
     "BLOCK_DISMISS": "YAY 🥳",
     "MINING_PAUSED": "Kopanie wstrzymane",
