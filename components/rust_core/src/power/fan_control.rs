@@ -249,6 +249,8 @@ struct Stall {
     /// cycles under [`STALL_RPM`] since the kick
     slow: u32,
     stalled: bool,
+    /// the duty driven last cycle: the RPM read now is the answer to it
+    last: u16,
 }
 
 #[derive(Default)]
@@ -541,6 +543,19 @@ fn stall_step(
     rpm: u16,
     any_stalled: bool,
 ) -> u16 {
+    let duty = stall_check(st, ch, cy, want, rpm, any_stalled);
+    st.last = duty;
+    duty
+}
+
+fn stall_check(
+    st: &mut Stall,
+    ch: usize,
+    cy: StallCycles,
+    want: u16,
+    rpm: u16,
+    any_stalled: bool,
+) -> u16 {
     if rpm >= STALL_RPM {
         st.seen = true;
     }
@@ -551,7 +566,9 @@ fn stall_step(
     } else {
         want
     };
-    let slow = st.seen && duty >= STALL_MIN_PERC && rpm < STALL_RPM;
+    // a fan driven below the check's duty last cycle (stopped on purpose, or
+    // barely turning) is still spinning up: no kick and no raised floor
+    let slow = st.seen && duty >= STALL_MIN_PERC && st.last >= STALL_MIN_PERC && rpm < STALL_RPM;
     if st.kick > 0 {
         st.kick -= 1;
         if st.kicked && !slow {
@@ -811,6 +828,71 @@ mod tests {
         assert_eq!(run(&fc, &mut f, 1), [[100, 100]]);
         fc.clear_faults();
         assert!(!fc.stalled(1));
+    }
+
+    #[test]
+    fn a_fan_starting_from_a_stop_is_not_a_stall() {
+        let (fc, mut f) = checked(40);
+        run(&fc, &mut f, 4);
+        // switched off: it stops
+        fc.load(manual_pair(0), false);
+        run(&fc, &mut f, 1);
+        f.rpm = [0, 0];
+        run(&fc, &mut f, 3);
+        // back on: the first read still shows the stop
+        fc.load(manual_pair(30), false);
+        assert_eq!(run(&fc, &mut f, 1), [[30, 30]]);
+        f.rpm = [1500, 1500];
+        assert_eq!(run(&fc, &mut f, 3), [[30, 30]; 3]);
+        assert!(!fc.stalled(0));
+        // the same from 0 % straight to 100 % (an overheat): no 60 % floor after
+        fc.load(manual_pair(0), false);
+        run(&fc, &mut f, 1);
+        f.rpm = [0, 0];
+        run(&fc, &mut f, 2);
+        fc.load(manual_pair(100), false);
+        run(&fc, &mut f, 1);
+        f.rpm = [2500, 2500];
+        run(&fc, &mut f, 2);
+        fc.load(manual_pair(30), false);
+        assert_eq!(run(&fc, &mut f, 2), [[30, 30]; 2]);
+    }
+
+    #[test]
+    fn an_overheat_while_idle_leaves_no_raised_floor() {
+        let pid = ChannelConfig {
+            mode: MODE_PID,
+            min_speed: 20,
+            ..Default::default()
+        };
+        let fc = FanController::new(2, 2000, [pid, pid], false).with_stall_check();
+        let mut f = Spin {
+            rpm: [2000, 2000],
+            duty: [0, 0],
+        };
+        let at = |fc: &FanController, f: &mut Spin, t: f32, n| {
+            (0..n)
+                .map(|_| {
+                    fc.update(f, t, 30.0);
+                    f.duty
+                })
+                .last()
+                .unwrap()
+        };
+        at(&fc, &mut f, 30.0, 6);
+        // paused on a cool board: the fans stop
+        fc.set_idle(true);
+        assert_eq!(at(&fc, &mut f, 30.0, 2), [0, 0]);
+        f.rpm = [0, 0];
+        at(&fc, &mut f, 30.0, 3);
+        // an overheat while idle: 100 %, the fans spin up
+        at(&fc, &mut f, 75.0, 1);
+        f.rpm = [2500, 2500];
+        at(&fc, &mut f, 75.0, 2);
+        // cool again and mining: back to the configured 20 %, not 60 %
+        fc.set_idle(false);
+        assert_eq!(at(&fc, &mut f, 30.0, 30), [20, 20]);
+        assert!(!fc.stalled(0) && !fc.stalled(1));
     }
 
     #[test]
