@@ -16,6 +16,7 @@ pub mod board_api;
 pub mod board_core;
 pub mod boot;
 pub mod boot_firmware;
+mod defs;
 pub mod power;
 pub mod profile;
 
