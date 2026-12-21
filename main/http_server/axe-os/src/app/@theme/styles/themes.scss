@@ -188,6 +188,13 @@ $nb-themes: nb-register-theme((
   select-background-color: #1f1f24,
   shadow: 0 2px 12px rgba(0, 0, 0, 0.45),
 
+  //  Tooltips: Nebular draws them in text-alternate-color (white here) on
+  //  background-alternative-color-3 (light grey here), white on grey. Dark
+  //  surface, light text instead.
+  tooltip-background-color: #313138,
+  tooltip-border-color: #4b4b54,
+  tooltip-text-color: #ececef,
+
   // ───── 3) ACENTO (primary) — ámbar/oro cálido, elegante sobre negro ───────
   //  Botones, links, el <nb-select>, icono de Hash Rate, hover del pool...
   color-primary-100: #fdf1da,
@@ -249,6 +256,9 @@ $nb-themes: nb-register-theme((
   header-text-color: #e6edf3,
   sidebar-background-color: #0d1117,
   select-background-color: #161b22,
+  tooltip-background-color: #30363d,
+  tooltip-border-color: #484f58,
+  tooltip-text-color: #e6edf3,
   color-primary-100: #cae8ff,
   color-primary-200: #a5d6ff,
   color-primary-300: #79c0ff,
