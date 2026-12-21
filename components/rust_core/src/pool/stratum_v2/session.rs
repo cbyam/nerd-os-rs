@@ -95,6 +95,9 @@ pub enum Event {
     },
     SharesAccepted(u32),
     ShareRejected(Vec<u8>),
+    /// The pool answered a share sent at this time (µs); comes before the
+    /// `SharesAccepted` or `ShareRejected` of the answer.
+    ShareAnswered(u64),
     /// The connection is unusable (e.g. the pool forbids version rolling).
     SetupFailed,
     /// A prevhash arrived that none of the waiting jobs is for: the work for
@@ -118,8 +121,13 @@ pub struct Session {
     /// A new block has started (SetNewPrevHash) and no job has gone out for
     /// it yet: the next job emitted drops the old block's jobs.
     clean_pending: bool,
+    /// the shares sent: (sequence number, µs), oldest first
+    sent: VecDeque<(u32, u64)>,
     pub(crate) events: VecDeque<Event>,
 }
+
+/// Sent shares kept for timing their answers.
+pub const MAX_SENT: usize = 64;
 
 impl Session {
     pub fn new(extended: bool) -> Self {
@@ -133,6 +141,7 @@ impl Session {
             extranonce_size: 0,
             pending_standard: Default::default(),
             pending_extended: Default::default(),
+            sent: VecDeque::new(),
             clean_pending: false,
             events: VecDeque::new(),
         }
@@ -465,10 +474,30 @@ impl Session {
         self.events.push_back(Event::SetTarget(pdiff));
     }
 
+    /// When share `seq` was sent; it and the shares before it are answered.
+    fn answered(&mut self, seq: u32) -> Option<u64> {
+        let i = self.sent.iter().position(|&(q, _)| q == seq)?;
+        let at = self.sent[i].1;
+        self.sent.drain(..=i);
+        Some(at)
+    }
+
+    /// The share just built is sent now (µs): its answer is timed.
+    pub fn stamp_last(&mut self, now_us: u64) {
+        if self.sent.len() == MAX_SENT {
+            self.sent.pop_front();
+        }
+        self.sent
+            .push_back((self.sequence_number.wrapping_sub(1), now_us));
+    }
+
     fn submit_success(&mut self, payload: &[u8]) {
-        let Some((_channel_id, mut accepted)) = p::submit_shares_success(payload) else {
+        let Some((_channel_id, last_seq, mut accepted)) = p::submit_shares_success(payload) else {
             return;
         };
+        if let Some(at) = self.answered(last_seq) {
+            self.events.push_back(Event::ShareAnswered(at));
+        }
         if accepted > MAX_ACCEPTED_PER_MESSAGE {
             log!(
                 Warn,
@@ -481,7 +510,10 @@ impl Session {
     }
 
     fn submit_error(&mut self, payload: &[u8]) {
-        if let Some((_channel_id, _seq, code)) = p::submit_shares_error(payload) {
+        if let Some((_channel_id, seq, code)) = p::submit_shares_error(payload) {
+            if let Some(at) = self.answered(seq) {
+                self.events.push_back(Event::ShareAnswered(at));
+            }
             // The C++ code read the code into a 64-byte buffer.
             let code = &code[..code.len().min(63)];
             log!(
@@ -927,6 +959,46 @@ mod tests {
             [
                 Event::SharesAccepted(1000),
                 Event::ShareRejected(b"stale".to_vec())
+            ]
+        );
+    }
+
+    #[test]
+    fn answers_are_timed_by_sequence_number() {
+        let mut s = Session::new(true);
+        s.open_channel_success(
+            MSG_OPEN_EXTENDED_MINING_CHANNEL_SUCCESS,
+            &open_extended(8, b""),
+        );
+        events(&mut s);
+        for at in [100, 200, 300] {
+            s.submit(b"12", b"0000000000000001", 3, 4, 5).unwrap(); // sequence 0, 1, 2
+            s.stamp_last(at);
+        }
+        let success = |last: u32| {
+            let mut ok = 7u32.to_le_bytes().to_vec();
+            ok.extend(last.to_le_bytes());
+            ok.extend(1u32.to_le_bytes());
+            ok.extend([0; 8]);
+            ok
+        };
+        // one success for sequences 0 and 1: timed by the last it covers
+        s.handle(MSG_SUBMIT_SHARES_SUCCESS, &success(1));
+        let mut err = 7u32.to_le_bytes().to_vec();
+        err.extend(2u32.to_le_bytes());
+        err.push(5);
+        err.extend(b"stale");
+        s.handle(MSG_SUBMIT_SHARES_ERROR, &err);
+        // sequence 1 was answered already: no time
+        s.handle(MSG_SUBMIT_SHARES_SUCCESS, &success(1));
+        assert_eq!(
+            events(&mut s),
+            [
+                Event::ShareAnswered(200),
+                Event::SharesAccepted(1),
+                Event::ShareAnswered(300),
+                Event::ShareRejected(b"stale".to_vec()),
+                Event::SharesAccepted(1),
             ]
         );
     }

@@ -80,6 +80,16 @@ and a comparison with the C firmware (the init log, `/api/system/info`):
 - **BitLuck Nexus S1** runs on WiFi; its Ethernet port is not supported
   (the HAT's chip select is GPIO21, the regulator enable on this board).
 
+## Pool timing
+
+- **Share response time over Stratum V1.** Checked over Stratum V2 on a
+  NerdQAxe++ rev7 against solo-pool-rs (about 13 ms on a LAN); the V1 path
+  (timing each `mining.submit` by its ID) has host tests only.
+- **Block lag between two pools** (dual pool mode): host tests only. It
+  needs two pools on the same chain that see new blocks at different times.
+- **The time since a new block** has host tests only. It was not yet seen
+  changing on hardware (no block came during the check).
+
 ## Found blocks and solo mining
 
 - **A real mainnet block.** Solo mining (GBT) took the same path with a

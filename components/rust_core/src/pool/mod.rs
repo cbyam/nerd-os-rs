@@ -21,6 +21,7 @@ pub mod stratum_task;
 pub mod stratum_transport;
 pub mod stratum_v1;
 pub mod stratum_v2;
+pub mod timing;
 
 pub const PRIMARY: usize = 0;
 pub const SECONDARY: usize = 1;

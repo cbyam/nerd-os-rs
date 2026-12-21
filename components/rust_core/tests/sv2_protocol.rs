@@ -334,11 +334,16 @@ fn parsers_match_reference() {
                 });
             }
             9 => {
-                rec.add(if let Some(b) = submit_shares_success(&p) {
-                    format!("{i} {kind} 0 {b:?}")
-                } else {
-                    format!("{i} {kind} -1")
-                });
+                // the C++ parser returned (channel_id, accepted); the
+                // sequence number read since is not part of the record
+                rec.add(
+                    if let Some((channel, _seq, accepted)) = submit_shares_success(&p) {
+                        let b = (channel, accepted);
+                        format!("{i} {kind} 0 {b:?}")
+                    } else {
+                        format!("{i} {kind} -1")
+                    },
+                );
             }
             _ => {
                 let mut t = [0u8; 32];

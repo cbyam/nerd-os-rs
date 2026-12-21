@@ -182,6 +182,10 @@ Real-time mining telemetry. Used by the Home page (polled every 2s).
         "bestDiff": 1234567.89,
         "pingRtt": 42,
         "pingLoss": 0,
+        "shareResponseMs": 38.4,
+        "shareResponseLastMs": 41.0,
+        "lastShareAge": 12,
+        "blockChangeAge": 310,
         "poolDifficulty": 10000,
         "networkDifficulty": 88000000000000
       },
@@ -230,6 +234,13 @@ The `history` object is only present when `ts` query parameter is provided. It c
 `performance.chips[]` has one entry per ASIC (`asicCount` entries) with the per-chip valid hashrate (`hashRate`) and the hashrate lost to hardware errors (`errorHashRate`), both in GH/s from the ASIC counters. The chip's total is `hashRate + errorHashRate`. Both are `0` while the device is shut down.
 
 `stratum.pools[]` always contains both pool configs in config order: index 0 = primary, index 1 = fallback (failover mode) or secondary (dual pool mode). `active` marks the pool that is currently mining — in failover mode exactly one entry is active (also reflected by `usingFallback`), in dual pool mode both are. In failover mode the session stats (`accepted`, `rejected`, `bestDiff`, `poolDifficulty`, `networkDifficulty`) are shared between both pools and reported on the active entry only.
+
+Pool timing (dashboard only; each field is left out until it was measured):
+
+- `shareResponseMs` and `shareResponseLastMs`: how long the pool takes to answer a share (accepted or rejected), as an average (the newest answer weighs 1/8) and the newest, in ms. Stratum V1 times each `mining.submit` by its ID, Stratum V2 each `SubmitShares` by its sequence number (a success covering several shares times the last of them). Not for solo mining (GBT): there are no share answers.
+- `lastShareAge`: seconds since the pool last accepted a share.
+- `blockChangeAge`: seconds since the pool moved to a new block (a job at a higher BIP 34 height of its chain). The first job of a connection does not count: its block came before the connection.
+- `blockLagMs` and `blockLagLastMs`: how far the pool trails the other pool on new blocks, average and newest in ms. There is no exact time a block was found, so the two pools are measured against each other: the one that sends a new height first gets 0, the other the time between them. Only when both pools are connected to the same chain (dual pool mode); the same height more than 2 minutes apart is not counted.
 
 `lastBlock` is the last found block (`null` if none): `height` (0 if the coinbase was not decoded), `time` (Unix seconds, 0 without a synced clock), `pool`, `difficulty` and `seen`. `seen` becomes `true` when the block's banner was closed in any browser (see below) or a key was pressed on the display's found-block image; a new block sets it back to `false`.
 

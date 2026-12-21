@@ -93,6 +93,52 @@ pub struct ManagerPool {
     /// GBT: the node's last block and its age in seconds (None: the change
     /// was not seen, e.g. for the block found at boot)
     pub block: Option<(u32, Option<u32>)>,
+    /// the operator's timing (`pool/timing.rs`), dashboard only; None:
+    /// not measured yet
+    pub timing: PoolTimingInfo,
+}
+
+/// A pool's timing for the dashboard (ms and s).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PoolTimingInfo {
+    /// share response time: average and newest (ms)
+    pub response_ms: Option<(f64, f64)>,
+    /// seconds since the last accepted share
+    pub share_age_s: Option<u64>,
+    /// seconds since the pool moved to a new block
+    pub block_change_age_s: Option<u64>,
+    /// the lag behind the other pool on new blocks: average and newest (ms)
+    pub block_lag_ms: Option<(f64, f64)>,
+}
+
+impl PoolTimingInfo {
+    pub fn from_timing(t: &crate::pool::timing::PoolTiming, now_us: u64) -> Self {
+        let ms = |us: f64| us / 1000.0;
+        let age = |at: u64| (at > 0).then(|| now_us.saturating_sub(at) / 1_000_000);
+        Self {
+            response_ms: (t.responses > 0)
+                .then(|| (ms(t.response_avg_us), ms(t.response_last_us as f64))),
+            share_age_s: age(t.accepted_us),
+            block_change_age_s: age(t.height_us),
+            block_lag_ms: (t.lags > 0).then(|| (ms(t.lag_avg_us), ms(t.lag_last_us as f64))),
+        }
+    }
+
+    fn write(&self, o: &mut Obj) {
+        if let Some((avg, last)) = self.response_ms {
+            o.double("shareResponseMs", avg)
+                .double("shareResponseLastMs", last);
+        }
+        if let Some(s) = self.share_age_s {
+            o.uint("lastShareAge", s);
+        }
+        if let Some(s) = self.block_change_age_s {
+            o.uint("blockChangeAge", s);
+        }
+        if let Some((avg, last)) = self.block_lag_ms {
+            o.double("blockLagMs", avg).double("blockLagLastMs", last);
+        }
+    }
 }
 
 /// `manager_info_t`: what `getManagerInfoJson()` reported.
@@ -153,6 +199,7 @@ pub fn manager_info(m: &ManagerInfo, verbose: bool) -> Obj {
             pool.uint("bestDiff", p.best_session);
         }
         if verbose {
+            p.timing.write(&mut pool);
             pool.bool("active", active)
                 .cstr(
                     "verifyBlocked",

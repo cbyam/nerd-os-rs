@@ -519,14 +519,17 @@ impl Task {
                 let delta = version_rolled ^ version_base;
                 let user = lock(&self.config).user.clone();
                 v1::send_tracked(&mut TIo(self.transport(&proto)), session, |s| {
-                    s.submit(
+                    let bytes = s.submit(
                         user.to_bytes(),
                         job_id.to_bytes(),
                         extranonce2.to_bytes(),
                         ntime,
                         nonce,
                         delta,
-                    )
+                    );
+                    // the response is timed from here
+                    s.stamp_last(now_us());
+                    bytes
                 });
             }
             Proto::Gbt { session, node, .. } => {
@@ -581,13 +584,21 @@ impl Task {
                 }
                 // the session picks extended or standard and counts the
                 // sequence number
-                let frame = lock(session).submit(
-                    job_id.to_bytes(),
-                    extranonce2.to_bytes(),
-                    ntime,
-                    nonce,
-                    version_rolled,
-                );
+                let frame = {
+                    let mut s = lock(session);
+                    let frame = s.submit(
+                        job_id.to_bytes(),
+                        extranonce2.to_bytes(),
+                        ntime,
+                        nonce,
+                        version_rolled,
+                    );
+                    // the answer is timed from here
+                    if frame.is_some() {
+                        s.stamp_last(now_us());
+                    }
+                    frame
+                };
                 let Some(frame) = frame.filter(|f| f.len() <= SV2_SUBMIT_BUF) else {
                     log!(Error, self.tag, "Failed to build SubmitShares frame");
                     return;
@@ -729,8 +740,9 @@ impl crate::pool::stratum_task::Hooks for Ctx {
         // gate new submits before tearing the transport down; the
         // transport's lock covers a submit already inside send()
         self.t.connected.store(false, Release);
-        // the next connection learns the pool's chain anew
+        // the next connection learns the pool's chain (and its height) anew
         lock(&self.t.chain).reset();
+        self.m.stats.connection(self.t.pool as i32);
         self.t.transport(&self.proto).close();
         if paused {
             // no failover for a pause; the work is old after it
@@ -1664,7 +1676,13 @@ impl Manager {
             return;
         }
         let mut g = lock(&t.chain);
-        if !g.on_job(job_id, height) {
+        let fits = g.on_job(job_id, height);
+        if fits {
+            // a new block of the pool's chain: when it arrived, and how far
+            // behind the other pool (`timing.rs`)
+            self.stats.job_height(pool & 1, height, now_us());
+        }
+        if !fits {
             log!(
                 Info,
                 t.tag,
@@ -1814,6 +1832,10 @@ impl Manager {
                     let age = (seen > 0).then(|| now.saturating_sub(seen));
                     (cfg[i].protocol == PROTOCOL_GBT && h > 0).then_some((h, age))
                 }),
+                timing: crate::http::json::PoolTimingInfo::from_timing(
+                    &self.stats.timing(i as i32),
+                    now_us(),
+                ),
             }
         };
         let fallback = !self.is_dual();

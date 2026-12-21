@@ -135,7 +135,13 @@ pub fn handle_v1(
             } else {
                 log!(Warn, tag, "message result rejected");
             }
-            stats.with(|s| s.share_result(pool, m.response_success, now_us));
+            stats.with(|s| {
+                s.share_result(pool, m.response_success, now_us);
+                if m.response_sent_us > 0 {
+                    s.timing()
+                        .response(pool, now_us.saturating_sub(m.response_sent_us));
+                }
+            });
         }
         STRATUM_RESULT_SETUP => {
             if m.response_success {
@@ -195,6 +201,9 @@ fn handle_v2(
             stats.with(|s| s.shares_accepted(pool, n, now_us));
         }
         Event::ShareRejected(_) => stats.with(|s| s.share_result(pool, false, now_us)),
+        Event::ShareAnswered(sent_us) => {
+            stats.with(|s| s.timing().response(pool, now_us.saturating_sub(sent_us)))
+        }
         // drop the connection like a pool error instead of silently mining nothing
         Event::SetupFailed => h.setup_failed(pool),
         // a new block without a job for it: no more jobs on the old prev hash

@@ -42,7 +42,8 @@ pub const MAX_PENDING: usize = 64;
 
 pub struct Session {
     next_id: i32,
-    pending: VecDeque<(i64, Request)>,
+    /// (ID, request, when it was sent in µs: 0 unknown)
+    pending: VecDeque<(i64, Request, u64)>,
 }
 
 impl Default for Session {
@@ -66,7 +67,7 @@ impl Session {
         if self.pending.len() == MAX_PENDING {
             self.pending.pop_front();
         }
-        self.pending.push_back((id as i64, kind));
+        self.pending.push_back((id as i64, kind, 0));
         id
     }
 
@@ -74,14 +75,22 @@ impl Session {
     /// dropped by the pending limit stays dropped; it falls back to the fixed
     /// rule then.
     pub(crate) fn untrack_last(&mut self) {
-        if let Some((id, _)) = self.pending.pop_back() {
+        if let Some((id, _, _)) = self.pending.pop_back() {
             self.next_id = id as i32;
         }
     }
 
-    fn take(&mut self, id: i64) -> Option<Request> {
-        let i = self.pending.iter().position(|&(p, _)| p == id)?;
-        self.pending.remove(i).map(|(_, kind)| kind)
+    /// The request `id` answers, and when it was sent.
+    fn take(&mut self, id: i64) -> Option<(Request, u64)> {
+        let i = self.pending.iter().position(|&(p, _, _)| p == id)?;
+        self.pending.remove(i).map(|(_, kind, sent)| (kind, sent))
+    }
+
+    /// The request just built is sent now (µs): its response is timed.
+    pub fn stamp_last(&mut self, now_us: u64) {
+        if let Some(last) = self.pending.back_mut() {
+            last.2 = now_us;
+        }
     }
 
     pub fn subscribe(&mut self, device: &[u8], asic: &[u8], version: &[u8]) -> Vec<u8> {
@@ -120,9 +129,16 @@ impl Session {
 
     /// Parses a line; a response is classified by the request it answers.
     pub fn parse(&mut self, line: &[u8], message: &mut Message) -> bool {
-        parse::parse_with(line, message, &mut |id| {
-            self.take(id).or_else(|| Request::legacy(id))
-        })
+        let mut sent = 0;
+        let ok = parse::parse_with(line, message, &mut |id| match self.take(id) {
+            Some((kind, at)) => {
+                sent = at;
+                Some(kind)
+            }
+            None => Request::legacy(id),
+        });
+        message.response_sent_us = sent;
+        ok
     }
 }
 
@@ -202,6 +218,25 @@ mod tests {
             parse_method(&mut s, r#"{"id":0,"result":true}"#),
             (false, method::STRATUM_UNKNOWN)
         );
+    }
+
+    #[test]
+    fn a_share_response_carries_its_send_time() {
+        let mut s = Session::default();
+        s.submit(b"u", b"j", b"00", 1, 2, 3);
+        s.stamp_last(1_000);
+        s.submit(b"u", b"j", b"00", 1, 2, 3); // not stamped
+        let mut m = Message::default();
+        assert!(s.parse(br#"{"id":1,"result":true,"error":null}"#, &mut m));
+        assert_eq!(
+            (m.method, m.response_sent_us),
+            (method::STRATUM_RESULT, 1_000)
+        );
+        assert!(s.parse(br#"{"id":2,"result":true,"error":null}"#, &mut m));
+        assert_eq!(m.response_sent_us, 0, "unknown");
+        // an unexpected ID (fixed rule) has no send time either
+        assert!(s.parse(br#"{"id":9,"result":true,"error":null}"#, &mut m));
+        assert_eq!(m.response_sent_us, 0);
     }
 
     #[test]

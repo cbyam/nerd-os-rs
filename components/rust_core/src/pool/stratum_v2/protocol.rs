@@ -294,15 +294,15 @@ pub fn set_target(p: &[u8]) -> Option<(u32, [u8; 32])> {
     Some((r.u32()?, r.array()?))
 }
 
-/// (channel_id, new_submits_accepted_count)
-pub fn submit_shares_success(p: &[u8]) -> Option<(u32, u32)> {
+/// (channel_id, last_sequence_number, new_submits_accepted_count)
+pub fn submit_shares_success(p: &[u8]) -> Option<(u32, u32, u32)> {
     // channel_id, last_sequence_number, new_submits_accepted_count, new_shares_sum(u64)
     let mut r = Reader::new(p);
     let channel_id = r.u32()?;
-    r.u32()?;
+    let last_seq = r.u32()?;
     let accepted = r.u32()?;
     r.bytes(8)?;
-    Some((channel_id, accepted))
+    Some((channel_id, last_seq, accepted))
 }
 
 /// (channel_id, sequence_number, error_code)

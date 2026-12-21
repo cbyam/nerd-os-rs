@@ -15,6 +15,7 @@
 use std::sync::Mutex;
 
 use crate::pool::coinbase::network_difficulty;
+use crate::pool::timing::{PoolTiming, Timing};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -60,6 +61,9 @@ pub struct Event {
 pub struct PoolStats {
     mode: Mode,
     s: Stats,
+    /// response times, block changes, lags (`timing.rs`): kept across a
+    /// mode switch and a session reset
+    t: Timing,
 }
 
 /// The index of an existing pool.
@@ -78,7 +82,12 @@ impl PoolStats {
                 balance: 50,
                 ..Default::default()
             },
+            t: Timing::default(),
         }
+    }
+
+    pub fn timing(&mut self) -> &mut Timing {
+        &mut self.t
     }
 
     pub fn stats(&self) -> Stats {
@@ -116,6 +125,9 @@ impl PoolStats {
     pub fn shares_accepted(&mut self, pool: i32, count: u32, now_us: u64) {
         if let Some(i) = self.slot(pool) {
             self.s.accepted[i] = self.s.accepted[i].saturating_add(count as u64);
+        }
+        if count > 0 {
+            self.t.accepted(pool, now_us);
         }
         self.s.last_response_us = now_us;
     }
@@ -345,6 +357,25 @@ impl Handle {
             total_found_blocks: s.s.total_found_blocks,
             last_response_us: s.s.last_response_us,
         })
+    }
+
+    /// A share of `pool` was answered `us` after it was sent.
+    pub fn share_response(&self, pool: i32, us: u64) {
+        self.with(|s| s.t.response(pool, us))
+    }
+
+    /// A job of `pool`'s chain at `height` arrived.
+    pub fn job_height(&self, pool: i32, height: u32, now_us: u64) {
+        self.with(|s| s.t.job_height(pool, height, now_us))
+    }
+
+    /// A new connection of `pool`.
+    pub fn connection(&self, pool: i32) {
+        self.with(|s| s.t.connection(pool))
+    }
+
+    pub fn timing(&self, pool: i32) -> PoolTiming {
+        self.with(|s| s.t.pool(pool))
     }
 
     /// The counters of one pool (failover: the shared ones).

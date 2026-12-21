@@ -68,4 +68,6 @@ pub struct Message {
     pub new_difficulty: u32,
     pub version_mask: u32,
     pub response_success: bool,
+    /// when the request a response answers was sent (µs, 0: unknown)
+    pub response_sent_us: u64,
 }

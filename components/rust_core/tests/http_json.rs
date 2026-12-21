@@ -5,7 +5,7 @@
 use std::ffi::{c_int, CString};
 use std::sync::Mutex;
 
-use rust_core::http::json::{FanInfo, ManagerInfo, ManagerPool};
+use rust_core::http::json::{manager_info, FanInfo, ManagerInfo, ManagerPool, PoolTimingInfo};
 use rust_core::http::v1::json::{self as v1_json, AsicInfo, SystemInfo};
 use rust_core::http::v2::alert::{self, AlertInfo};
 use rust_core::http::v2::can::{self, CanMasterNode};
@@ -100,6 +100,8 @@ fn pool(r: &mut Rng) -> ManagerPool {
         protocol: r.below(3) as c_int,
         encrypted: r.bool(),
         block: None,
+        // not in the recorded outputs (new since the C++ code)
+        timing: Default::default(),
     }
 }
 
@@ -743,4 +745,39 @@ fn can_swarm() {
 /// The document as text, or escaped if it is not UTF-8.
 fn text_or_bytes(doc: Vec<u8>) -> String {
     String::from_utf8(doc).unwrap_or_else(|e| format!("bytes: {}", e.into_bytes().escape_ascii()))
+}
+
+/// The operator's pool timing (`pool/timing.rs`): only on the dashboard, and
+/// only what was measured.
+#[test]
+fn pool_timing_fields() {
+    use rust_core::pool::timing::Timing;
+    let mut t = Timing::default();
+    t.response(0, 42_500);
+    t.accepted(0, 10_000_000);
+    t.job_height(0, 100, 1_000_000);
+    t.job_height(0, 101, 20_000_000);
+    let mut m = ManagerInfo::default();
+    m.selected = 0;
+    m.pools[0].timing = PoolTimingInfo::from_timing(&t.pool(0), 50_000_000);
+    m.pools[1].timing = PoolTimingInfo::from_timing(&t.pool(1), 50_000_000);
+    let doc =
+        String::from_utf8(rust_core::util::ajson::Json::from(manager_info(&m, true)).serialize())
+            .unwrap();
+    for f in [
+        r#""shareResponseMs":42.5"#,
+        r#""shareResponseLastMs":42.5"#,
+        r#""lastShareAge":40"#,
+        r#""blockChangeAge":30"#,
+    ] {
+        assert!(doc.contains(f), "{f} in {doc}");
+    }
+    // one pool: no lag; the second pool measured nothing
+    assert!(!doc.contains("blockLag"), "{doc}");
+    assert_eq!(doc.matches("shareResponseMs").count(), 1, "{doc}");
+    // the v1 document (not verbose) has none of it
+    let v1 =
+        String::from_utf8(rust_core::util::ajson::Json::from(manager_info(&m, false)).serialize())
+            .unwrap();
+    assert!(!v1.contains("shareResponse"), "{v1}");
 }
