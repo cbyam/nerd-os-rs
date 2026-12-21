@@ -199,7 +199,7 @@
 
             <nb-card-body class="chart-card-body" [class.chart-card-body--collapsed]="isChartCollapsed">
               <div class="nerd-chart-axis" *ngIf="!isChartCollapsed" aria-hidden="true">
-                <span class="nerd-chart-axis__left">Hash Rate (GH/s)</span>
+                <span class="nerd-chart-axis__left">Hash Rate</span>
                 <span class="nerd-chart-axis__right">Temperature (°C)</span>
               </div>
               <div class="chart-canvas">
@@ -438,15 +438,15 @@
             </div>
             <div class="nerd-gauge-card__grid nerd-asics__grid">
               <div *ngFor="let c of chipViews(info, ctx.t, ctx.s); trackBy: trackByChip" class="nerd-gauge nerd-asic" [ngClass]="'is-' + c.level"
-                   [attr.title]="('OPS.EXPECTED' | translate) + ' ' + (c.expected | number:'1.0-0') + ' GH/s'">
+                   [attr.title]="('OPS.EXPECTED' | translate) + ' ' + (c.expected | hashValue: c.ref | number: c.digits) + ' ' + (c.expected | hashUnit: ('UNITS.HASHRATE' | translate): c.ref)">
                 <div class="nerd-gauge__ring">
                   <svg class="nerd-gauge__svg" viewBox="0 0 100 100" aria-hidden="true">
                     <circle class="nerd-gauge__track" cx="50" cy="50" r="42" />
                     <circle class="nerd-gauge__bar" cx="50" cy="50" r="42" [style.stroke-dasharray]="chipArc(c)" />
                   </svg>
                   <div class="nerd-gauge__center">
-                    <span class="nerd-gauge__value">{{ c.ghs | number:'1.0-0' }}</span>
-                    <span class="nerd-gauge__unit">GH/s</span>
+                    <span class="nerd-gauge__value">{{ c.ghs | hashValue: c.ref | number: c.digits }}</span>
+                    <span class="nerd-gauge__unit">{{ c.ghs | hashUnit: ('UNITS.HASHRATE' | translate): c.ref }}</span>
                   </div>
                 </div>
                 <span class="nerd-gauge__label">ASIC {{ c.index + 1 }}</span>

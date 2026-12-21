@@ -81,11 +81,19 @@ function valuePillsFormatValue(axisId: string, value: number, decimalsOverride?:
     const d = Number.isFinite(decimalsOverride) ? Number(decimalsOverride) : 1;
     return `${value.toFixed(d)} °C`;
   }
-  // Hashrate pills: always display in TH/s (series values are in H/s)
+  // Hashrate pills: scaled like the axis (series values are in H/s), so a
+  // one-chip board shows GH/s and a big one TH/s
   const d = Number.isFinite(decimalsOverride) ? Number(decimalsOverride) : 2;
   const v = Number(value);
-  if (!Number.isFinite(v)) return `0.00 TH/s`;
-  return `${(v / 1e12).toFixed(d)} TH/s`;
+  if (!Number.isFinite(v)) return `${(0).toFixed(d)} GH/s`;
+  const units = ['H/s', 'kH/s', 'MH/s', 'GH/s', 'TH/s', 'PH/s', 'EH/s'];
+  let scaled = v;
+  let i = 0;
+  while (Math.abs(scaled) >= 1000 && i < units.length - 1) {
+    scaled /= 1000;
+    i++;
+  }
+  return `${scaled.toFixed(d)} ${units[i]}`;
 }
 
 function valuePillsRoundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

@@ -82,6 +82,13 @@ export class HomeGaiaComponent extends HomeComponent {
     const tuning = !!tuner && tuner.mode !== 'manual';
     const trims = (tuning ? tuner?.chipTrims : saved?.trims) ?? [];
     const perMhz = (p.smallCoreCount ?? 0) / 1000;
+    // all chips in one unit, picked from the fastest expected chip: a
+    // BM1370 at 600 MHz gives 1.22 TH/s, a BM1366 at 485 MHz 0.43 TH/s
+    let ref = 0;
+    for (let i = 0; i < count; i++) {
+      ref = Math.max(ref, (p.frequency + (trims[i] ?? 0)) * perMhz, p.chips?.[i]?.hashRate ?? 0);
+    }
+    const digits = ref < 1000 ? '1.0-0' : '1.2-2';
     const views: ChipView[] = [];
     for (let i = 0; i < count; i++) {
       const c = p.chips?.[i];
@@ -97,7 +104,7 @@ export class HomeGaiaComponent extends HomeComponent {
       // cores; under 92 % it is unstable
       const level: ChipView['level'] =
         ratio >= 0.97 && errPct < 1 ? 'ok' : ratio >= 0.92 && errPct < 2 ? 'warn' : 'crit';
-      views.push({ index: i, ghs, expected, ratio, errPct, mhz, trim, temp: temp && temp > 0 ? temp : null, level });
+      views.push({ index: i, ghs, expected, ratio, errPct, mhz, trim, temp: temp && temp > 0 ? temp : null, level, ref, digits });
     }
     return views;
   }
@@ -258,4 +265,7 @@ export interface ChipView {
   /** only chips that report a temperature (BM1368); null elsewhere */
   temp: number | null;
   level: 'ok' | 'warn' | 'crit';
+  /** the hashrate that picks the card's unit, and the digits for it */
+  ref: number;
+  digits: string;
 }
