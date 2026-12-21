@@ -22,15 +22,30 @@ set(RUST_LIB "${CARGO_TARGET_DIR}/${RUST_TARGET}/release/librust_core.a")
 # PC and backtrace, which idf.py monitor resolves to the Rust source line.
 # -DRUST_CORE_PANIC_MESSAGES=ON also prints Rust's panic message, but costs
 # about 60 KB of flash for std's formatting and backtrace code.
-# Since Rust 1.100 (esp 1.100.0.0) "immediate abort" is a panic strategy of
-# its own, no longer a build-std feature of core.
+# Since Rust 1.92 "immediate abort" is a panic strategy of its own; before,
+# it was a build-std feature of core. Both toolchains build: esp 1.100.0.0
+# (docker/Dockerfile, the local builds) and esp 1.80 (the CI image,
+# shufps/esp-idf-builder-rs:5.3.6).
 option(RUST_CORE_PANIC_MESSAGES "Keep Rust panic messages (~60 KB flash)" OFF)
-if(RUST_CORE_PANIC_MESSAGES)
-    set(RUST_PANIC_STRATEGY "abort")
-    set(RUST_PANIC "")
-else()
-    set(RUST_PANIC_STRATEGY "immediate-abort")
-    set(RUST_PANIC "-Zpanic-immediate-abort")
+execute_process(COMMAND ${CARGO} --version
+    WORKING_DIRECTORY ${COMPONENT_DIR}
+    OUTPUT_VARIABLE RUST_CARGO_VERSION
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY)
+if(NOT RUST_CARGO_VERSION MATCHES "^cargo ([0-9]+\\.[0-9]+)")
+    message(FATAL_ERROR "rust_core: no version in '${RUST_CARGO_VERSION}'")
+endif()
+set(RUST_VERSION "${CMAKE_MATCH_1}")
+message(STATUS "rust_core: ${RUST_CARGO_VERSION}")
+set(RUST_PANIC_STRATEGY "abort")
+set(RUST_PANIC "")
+if(NOT RUST_CORE_PANIC_MESSAGES)
+    if(RUST_VERSION VERSION_LESS "1.92")
+        set(RUST_PANIC "-Zbuild-std-features=panic_immediate_abort")
+    else()
+        set(RUST_PANIC_STRATEGY "immediate-abort")
+        set(RUST_PANIC "-Zpanic-immediate-abort")
+    endif()
 endif()
 
 # GET /api/debug/screen (the display as BMP), for development only
