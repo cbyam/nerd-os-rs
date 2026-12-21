@@ -248,6 +248,8 @@ fn run() -> ! {
                 b"tune_lock",
                 crate::util::ajson::Json::Str(encode_saved(&lock).into_bytes()),
             );
+            // config::set only changes the document in RAM
+            crate::config::nvs::request_flush();
             last_saved = Some(lock);
         }
     }
