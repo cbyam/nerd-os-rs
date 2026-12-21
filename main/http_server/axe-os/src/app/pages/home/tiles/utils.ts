@@ -311,6 +311,29 @@ export function isBetween(value: any, low: number, high: number): boolean {
  * Pool difficulty accessor that is tolerant to backend shape changes.
  * Some firmwares expose it as `diff`, others as `difficulty`.
  */
+/**
+ * A pool difficulty scaled like the other difficulties, but with two fixed
+ * decimals so it does not jump in width: 512, 4.10 K, 65.54 K, 1.05 M.
+ */
+export function diffParts(v: number | null | undefined): ValueUnit {
+  if (v == null || !Number.isFinite(v)) return { value: '', unit: '' };
+  const units = ['', 'K', 'M', 'G', 'T', 'P', 'E'];
+  let abs = Math.abs(v);
+  let i = 0;
+  while (abs >= 1000 && i < units.length - 1) {
+    abs /= 1000;
+    i++;
+  }
+  const value = i === 0 ? Math.round(abs).toString() : abs.toFixed(2);
+  return { value: (v < 0 ? '-' : '') + value, unit: units[i] };
+}
+
+/** diffParts as one string: "4.10 K", "512". */
+export function diffText(v: number | null | undefined): string {
+  const d = diffParts(v);
+  return d.unit ? `${d.value} ${d.unit}` : d.value;
+}
+
 export function poolDiff(pool: unknown): number {
   const p: any = pool as any;
   const v = p?.diff ?? p?.difficulty ?? p?.poolDiff ?? p?.poolDifficulty;
