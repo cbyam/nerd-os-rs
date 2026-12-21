@@ -1915,6 +1915,28 @@ mod tests {
         assert_eq!(got.lines().count(), want.lines().count());
     }
 
+    /// The build constants: one board per build name and release label,
+    /// and a theme folder for each.
+    #[test]
+    fn board_builds() {
+        let themes = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../main/displays/images/themes"
+        );
+        let mut names = std::collections::HashSet::new();
+        let mut labels = std::collections::HashSet::new();
+        for id in BoardId::ALL {
+            let d = def(id);
+            assert!(names.insert(d.build_name), "{id:?}");
+            assert!(
+                d.release_label.is_empty() || labels.insert(d.release_label),
+                "{id:?}"
+            );
+            let dir = std::path::Path::new(themes).join(d.display_theme);
+            assert!(dir.is_dir(), "{id:?}: {}", dir.display());
+        }
+    }
+
     #[test]
     fn build_names() {
         for (i, id) in BoardId::ALL.into_iter().enumerate() {

@@ -37,6 +37,12 @@ when it switches with the web flasher.
 | Q1373 | `Q1373` | 4× BM1373 |
 | BitLuck Nexus S1 | `NEXUSS1` | 4× BM1373 (WiFi only, its Ethernet port is not supported) |
 
+Each board has one file in `components/rust_core/src/board/defs/`: its
+`BOARD` name, display images, release name, profile and hardware. To add a
+board, copy the closest one, add its `BoardId` (and to `BoardId::ALL`) in
+`board/profile.rs`, and list its file in `defs/mod.rs`. The build and the CI matrix (`tools/boards.py`) pick it up
+from the file.
+
 ## Features
 
 - Stratum v1 and Stratum v2 (encrypted Noise connection), optional TLS for v1

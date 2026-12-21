@@ -9,7 +9,18 @@ use crate::idf::i2c::SmBus;
 use crate::log::log;
 use crate::mining::asic::Chip;
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "NERDQAXEPLUS2";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "NerdQaxePlus2";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "NerdQAxe++";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: PLUS2_FACTS,
     profile,
     hw: QAXE_HW,

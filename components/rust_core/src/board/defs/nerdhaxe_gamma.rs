@@ -3,7 +3,18 @@
 use super::{nerdqaxe_plus2, Def, QAXE_HW};
 use crate::board::profile::{s, Detect, Profile};
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "NERDHAXEGAMMA";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "NerdHaxeGamma";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "NerdHaxe-Gamma";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: nerdqaxe_plus2::PLUS2_FACTS,
     profile,
     hw: QAXE_HW,

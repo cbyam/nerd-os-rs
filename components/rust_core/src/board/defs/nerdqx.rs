@@ -7,7 +7,18 @@ use crate::board::{Board, Select};
 use crate::log::log;
 use core::ffi::c_int;
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "NERDQX";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "NerdQX";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "NerdQX";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: Facts {
         own_log_tag: c"NerdQX",
         ..nerdqaxe_plus2::PLUS2_FACTS

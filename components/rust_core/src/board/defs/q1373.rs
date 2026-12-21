@@ -13,7 +13,18 @@ use crate::idf::task::delay_ms;
 use crate::log::log;
 use core::ffi::c_int;
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "Q1373";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "Generic";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "Q1373";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: Facts {
         asic_chip: 3,
         ..q1370::Q1370_FACTS

@@ -85,6 +85,13 @@ and a comparison with the C firmware (the init log, `/api/system/info`):
   none of them was run. On the host every I2C access fails, so a board's
   paths where its chips, regulator or multiplexers answer are covered by
   review only.
+- **Display images and CI boards from the board files** (`BUILD_NAME`,
+  `DISPLAY_THEME`, `RELEASE_LABEL`; build.rs picks the display images,
+  `tools/boards.py` makes the CI matrix): the NerdQAxe++ rev7 shows its
+  screens as before; a Q1373 build (Generic images) compiles but was not
+  run. The CI matrix lists the same twelve boards as the old hand-written
+  ones; the changed workflows have not run on GitHub yet. The second splash
+  screen now shows for 3 s on every board (NerdQX, Q1370 and Q1373 had 5 s).
 - **BitLuck Nexus S1** runs on WiFi; its Ethernet port is not supported
   (the HAT's chip select is GPIO21, the regulator enable on this board).
 

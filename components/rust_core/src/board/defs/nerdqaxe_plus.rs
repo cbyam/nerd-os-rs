@@ -5,7 +5,18 @@ use super::{ChipTemps, Def, HwDef, QAXE_HW};
 use crate::board::profile::{pid, s, Detect, Facts, Platform, Profile, PID_DEFAULT};
 use crate::mining::asic::Chip;
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "NERDQAXEPLUS";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "NerdQaxePlus";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "NerdQAxe+";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: Facts {
         platform: Platform::NerdQAxe,
         asic_chip: 1,

@@ -180,25 +180,11 @@ impl BoardId {
         ]
     };
 
-    /// The board of a `BOARD` build name.
+    /// The board of a `BOARD` build name (its board file's `BUILD_NAME`).
     pub fn from_build_name(name: &str) -> Option<BoardId> {
-        use BoardId::*;
-        Some(match name {
-            "NERDAXE" => NerdAxe,
-            "NERDAXEGAMMA" => NerdAxeGamma,
-            "NERDAXEGAIA" => NerdAxeGaia,
-            "NERDQAXEPLUS" => NerdQAxePlus,
-            "NERDOCTAXEPLUS" => NerdOctaxePlus,
-            "NERDQAXEPLUS2" => NerdQAxePlus2,
-            "NERDQX" => NerdQX,
-            "NERDHAXEGAMMA" => NerdHaxeGamma,
-            "NERDEKO" => NerdEko,
-            "NERDOCTAXEGAMMA" => NerdOctaxeGamma,
-            "Q1370" => Q1370,
-            "Q1373" => Q1373,
-            "NEXUSS1" => NexusS1,
-            _ => return None,
-        })
+        Self::ALL
+            .into_iter()
+            .find(|&id| super::defs::def(id).build_name == name)
     }
 
     /// The board the firmware is built for (`BOARD`, build.rs); None in

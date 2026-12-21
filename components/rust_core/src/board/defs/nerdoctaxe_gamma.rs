@@ -9,7 +9,18 @@ use crate::idf::task::delay_ms;
 use crate::log::log;
 use core::ffi::c_int;
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "NERDOCTAXEGAMMA";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "NerdOctaxeGamma";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "NerdOCTAXE-Gamma";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: Facts {
         own_log_tag: c"nerdoctaxegamma",
         ..nerdqaxe_plus2::PLUS2_FACTS

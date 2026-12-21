@@ -11,7 +11,18 @@ use crate::board::profile::{pid, s, Detect, Facts, Platform, Profile, PID_DEFAUL
 use crate::board::{Select, EXP_TMUX_A0, EXP_TMUX_A1};
 use crate::mining::asic::Chip;
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "Q1370";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "Generic";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "Q1370";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: Q1370_FACTS,
     profile,
     hw: Q1370_HW,

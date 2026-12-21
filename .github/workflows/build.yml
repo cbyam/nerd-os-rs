@@ -22,52 +22,29 @@ jobs:
       run: |
         python3 tools/test_ca_bundle.py
 
+  # The boards to build: from their board files (tools/boards.py)
+  boards:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.boards.outputs.matrix }}
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+    - name: List the boards
+      id: boards
+      run: |
+        python3 tools/boards.py --list
+        echo "matrix=$(python3 tools/boards.py)" >> $GITHUB_OUTPUT
+
   build-and-release:
-    needs: ca-bundle-test
+    needs: [boards, ca-bundle-test]
     runs-on: ubuntu-latest
     outputs:
       version_tag: ${{ steps.version_tag.outputs.version }}
     env:
       RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
     strategy:
-      matrix:
-        include:
-          - board: NERDQAXEPLUS
-            upload_www: true
-            label: NerdQAxe+
-          - board: NERDOCTAXEPLUS
-            upload_www: false
-            label: NerdOCTAXE+
-          - board: NERDQAXEPLUS2
-            upload_www: false
-            label: NerdQAxe++
-          - board: NERDAXE
-            upload_www: false
-            label: NerdAxe
-          - board: NERDOCTAXEGAMMA
-            upload_www: false
-            label: NerdOCTAXE-Gamma
-          - board: NERDAXEGAMMA
-            upload_www: false
-            label: NerdAxeGamma
-          - board: NERDAXEGAIA
-            upload_www: false
-            label: NerdAxeGaia
-          - board: NERDHAXEGAMMA
-            upload_www: false
-            label: NerdHaxe-Gamma
-          - board: NERDEKO
-            upload_www: false
-            label: NerdEKO
-          - board: NERDQX
-            upload_www: false
-            label: NerdQX
-          - board: Q1370
-            upload_www: false
-            label: Q1370
-          - board: Q1373
-            upload_www: false
-            label: Q1373
+      matrix: ${{ fromJSON(needs.boards.outputs.matrix) }}
 
     steps:
     - name: Checkout repository
@@ -222,7 +199,7 @@ jobs:
         retention-days: 7
 
     - name: Upload www.bin (only once)
-      if: (env.RELEASE_EXISTS == 'false' || inputs.enable_coredump) && matrix.board == 'NERDQAXEPLUS'
+      if: (env.RELEASE_EXISTS == 'false' || inputs.enable_coredump) && matrix.upload_www
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
       with:
         name: www${{ env.ARTIFACT_SUFFIX }}.bin

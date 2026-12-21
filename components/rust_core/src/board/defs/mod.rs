@@ -2,7 +2,9 @@
 //! profile, built on its family's base the way the former C++ constructors
 //! chained), its hardware, and the steps only it has. A new board is a file
 //! here, a `BoardId` and a line in `def()`; the board code branches on
-//! these definitions, never on board names.
+//! these definitions, never on board names. build.rs and tools/boards.py
+//! read each file's `BUILD_NAME`, `DISPLAY_THEME` and `RELEASE_LABEL` (the
+//! display images, the CI and release builds).
 
 use core::ffi::c_int;
 
@@ -30,6 +32,17 @@ pub(super) use nerdaxe_gaia::GAIA_ETH;
 /// A board's definition.
 #[derive(Clone, Copy)]
 pub(super) struct Def {
+    /// `BOARD` of its firmware build
+    pub build_name: &'static str,
+    /// its display images (build.rs links them by the board file's
+    /// `DISPLAY_THEME`; here for the tests)
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub display_theme: &'static str,
+    /// its name in release file names, empty if not released
+    /// (tools/boards.py reads the board file's `RELEASE_LABEL`; here for the
+    /// tests)
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub release_label: &'static str,
     pub facts: Facts,
     /// its constants with the hardware detected at boot
     pub profile: fn(&Detect) -> Profile,

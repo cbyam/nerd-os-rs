@@ -8,7 +8,18 @@ use crate::board::EthPins;
 use crate::mining::asic::Chip;
 use core::ffi::c_int;
 
+// The build: read by build.rs and tools/boards.py, one line each.
+/// `BOARD` of its firmware build
+pub(super) const BUILD_NAME: &str = "NERDAXEGAIA";
+/// its display images (`main/displays/images/themes/<name>`)
+pub(super) const DISPLAY_THEME: &str = "NerdAxeGaia";
+/// its name in release file names; empty: not released
+pub(super) const RELEASE_LABEL: &str = "NerdAxeGaia";
+
 pub(super) const DEF: Def = Def {
+    build_name: BUILD_NAME,
+    display_theme: DISPLAY_THEME,
+    release_label: RELEASE_LABEL,
     facts: Facts {
         platform: Platform::Axe,
         asic_chip: 3,
