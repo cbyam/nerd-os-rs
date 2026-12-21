@@ -89,6 +89,12 @@ pub fn apply(w: &Write, applied: &mut Applied, pid_use_max: bool, s: &mut impl S
         FanOverheatTemp => s.set_u16(fan(b"overheat_temp", b"fan1_overheat"), u16v),
         FanMinSpeed => s.set_u16(fan(b"fan_min", b"fan1_min"), u16v),
         ChipTrims => s.set_str(b"chip_trims", text),
+        TuneMode => s.set_u16(b"tune_mode", u16v),
+        TuneRestart if w.num != 0 => {
+            let g = s.get_u16(b"tune_gen", 0);
+            s.set_u16(b"tune_gen", g.wrapping_add(1))
+        }
+        TuneRestart => {}
         FanPidTargetTemp => s.set_u16(fan(b"pid_temp", b"fan1_pid_temp"), u16v),
         FanPidP => s.set_u16(fan(b"pid_p", b"fan1_pid_p"), u16v),
         FanPidI => s.set_u16(fan(b"pid_i", b"fan1_pid_i"), u16v),

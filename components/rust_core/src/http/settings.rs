@@ -93,6 +93,10 @@ pub enum Setting {
     FanMinSpeed = 70,
     /// text: each chip's frequency trim in MHz, comma separated
     ChipTrims = 71,
+    /// num: the tuning mode (`tune::Mode::code`)
+    TuneMode = 72,
+    /// num: 1 forgets the tuner's lock and searches again
+    TuneRestart = 73,
 }
 
 /// A value for a setter: numbers and bools as `num`, strings as `text`
@@ -236,6 +240,11 @@ pub(crate) fn chip_trims(v: &Json) -> Option<Vec<u8>> {
         out.push(t.to_string());
     }
     Some(out.join(",").into_bytes())
+}
+
+/// `tuneMode`: "manual", "default", "eco" or "max" (else ignored).
+pub(crate) fn tune_mode(v: &Json) -> Option<u32> {
+    crate::tune::Mode::from_key(v.as_cstr()?).map(|m| u32::from(m.code()))
 }
 
 /// The stored trims back as numbers (anything unreadable is 0).

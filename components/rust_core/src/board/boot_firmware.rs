@@ -489,6 +489,7 @@ impl Hooks for Firmware {
     fn start_mining_tasks(&mut self) {
         use crate::tasks::api as t;
         task(t::freq_ramp_task, c"freq ramp", 4096, 10);
+        task(crate::tune::task::api::tuner_task, c"tuner", 6144, 3);
         task(t::create_jobs_task, c"stratum miner", 8192, 10);
         task(t::ASIC_result_task, c"asic result", 8192, 15);
         task(t::influx_task, c"influx", 8192, 1);

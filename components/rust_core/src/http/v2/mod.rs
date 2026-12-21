@@ -8,6 +8,7 @@ pub mod influx;
 pub mod otp;
 pub mod settings;
 pub mod system;
+pub mod tuner;
 pub mod wifi;
 
 use crate::http::routes::Handler;
@@ -17,6 +18,7 @@ use crate::idf::httpd::HandlerFn;
 pub fn handler(h: Handler) -> Option<HandlerFn> {
     Some(match h {
         Handler::V2Dashboard => dashboard::get,
+        Handler::V2Tuner => tuner::get,
         Handler::LastBlockSeen => dashboard::last_block_seen,
         Handler::V2SettingsGet => settings::get,
         Handler::V2SettingsPatch => settings::patch,

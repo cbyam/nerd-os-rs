@@ -10,7 +10,7 @@ use crate::http::json::*;
 use crate::http::reply::{send_doc, set_json};
 use crate::http::settings::num_f32;
 use crate::http::settings::{
-    boolean, chip_trims, fans, field, flag, nonzero, screen_off_secs, string, tenths, uint, Out, Setting as S,
+    boolean, chip_trims, fans, field, tune_mode, flag, nonzero, screen_off_secs, string, tenths, uint, Out, Setting as S,
     Write,
 };
 use crate::http::sources::{board, fan_settings, reload_settings};
@@ -61,6 +61,8 @@ pub struct V2Settings {
     pub frequency_options: Vec<u32>,
     /// each chip's frequency trim (MHz), one per chip
     pub chip_trims: Vec<i16>,
+    /// the tuning mode's key
+    pub tune_mode: &'static core::ffi::CStr,
     pub voltage_options: Vec<u32>,
     pub pool_mode: u16,
     pub pool_balance: u16,
@@ -112,6 +114,7 @@ pub fn v2_settings(s: &V2Settings) -> Json {
         .int("ecoCoreVoltage", s.eco_core_voltage as i64)
         .int("absMinCoreVoltage", s.abs_min_core_voltage as i64)
         .int("absMaxCoreVoltage", s.abs_max_core_voltage as i64);
+    d.cstr("tuneMode", Some(s.tune_mode));
     d.arr(
         "chipTrims",
         s.chip_trims.iter().map(|&t| Json::Num(crate::util::ajson::Num::I(t as i64))).collect(),
@@ -188,6 +191,8 @@ pub fn settings_v2(doc: &Json) -> Vec<Write> {
     out.num(S::AsicVoltage, 0, nonzero(f("coreVoltage")));
     out.num(S::AsicFrequency, 0, nonzero(f("frequency")));
     out.text(S::ChipTrims, 0, chip_trims(f("chipTrims")));
+    out.num(S::TuneMode, 0, tune_mode(f("tuneMode")));
+    out.bool(S::TuneRestart, 0, boolean(f("tuneRestart")).filter(|b| *b));
     out.num(S::AsicJobInterval, 0, nonzero(f("jobInterval")));
     out.num(
         S::StratumDifficulty,
@@ -335,6 +340,12 @@ pub(crate) fn v2_settings_doc() -> crate::util::ajson::Json {
     v.mempool_url = Some(mempool_url);
     v.ntp_dhcp = cfg::ntp_dhcp();
     v.header_info = cfg::header_info();
+    v.tune_mode = match crate::tune::task::mode() {
+        crate::tune::Mode::Manual => c"manual",
+        crate::tune::Mode::Default => c"default",
+        crate::tune::Mode::Eco => c"eco",
+        crate::tune::Mode::Max => c"max",
+    };
     v.chip_trims = {
         let mut t = cfg::chip_trims();
         t.resize(b.asic_count.max(0) as usize, 0);

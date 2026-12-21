@@ -38,4 +38,5 @@ pub mod services;
 pub mod stack_monitor;
 pub mod system;
 pub mod tasks;
+pub mod tune;
 pub mod util;

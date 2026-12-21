@@ -442,6 +442,10 @@ impl State {
         );
         self.asic_frequency = f;
         self.asic_voltage_mv = v;
+        // the tuner's point while it runs (`tune/task.rs`)
+        if let Some((f, v)) = crate::tune::task::point() {
+            (self.asic_frequency, self.asic_voltage_mv) = board_core::clamp_settings(f, v, &l);
+        }
         self.job_interval_ms = cfg_u16(b"asicjobinterval", self.job_interval_ms);
         self.fan_invert = cfg_u16(b"pwmfanpol", self.fan_invert as c_int) != 0;
         self.flip_screen = cfg_u16(b"flipscreen", self.flip_screen as c_int) != 0;
@@ -1106,6 +1110,16 @@ impl Board {
         crate::drivers::serial::set_baud(crate::drivers::serial::BOOT_BAUD);
         crate::drivers::serial::clear();
         self.init_asics()
+    }
+
+    /// Runs the tuner's point (whole MHz, mV) in place of the saved one;
+    /// the power task applies it.
+    pub fn set_tuned_point(&self, mhz: u16, mv: u16) {
+        let mut s = self.state();
+        let l = s.limits();
+        let (f, v) = board_core::clamp_settings(mhz, mv, &l);
+        s.asic_frequency = f;
+        s.asic_voltage_mv = v;
     }
 
     /// The highest ASIC frequency the board allows (MHz).

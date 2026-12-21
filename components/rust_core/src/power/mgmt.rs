@@ -262,7 +262,8 @@ impl Env for Board {
         crate::mining::asic::ramp::ramping()
     }
     fn chip_trims(&mut self) -> Vec<i16> {
-        crate::config::cfg::chip_trims()
+        // the tuner's while it runs
+        crate::tune::task::trims().unwrap_or_else(crate::config::cfg::chip_trims)
     }
     fn set_chip_trims(&mut self, trims: &[i16]) {
         crate::mining::asic::ramp::request_trims(trims)
