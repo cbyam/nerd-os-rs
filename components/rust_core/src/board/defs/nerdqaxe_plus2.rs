@@ -1,13 +1,20 @@
 //! NerdQAxe++: the NerdQAxe+ with four BM1370; rev7 boards carry a TPS546
 //! instead of the TPS53647 (found at init). The base of the later boards.
 
-use super::{nerdqaxe_plus, Def};
+use super::{nerdqaxe_plus, Def, QAXE_HW};
 use crate::board::profile::{pid, s, Detect, Facts, Platform, Profile, PID_DEFAULT};
+use crate::board::{Board, Buck};
+use crate::drivers::tps546::{self, Tps546};
+use crate::idf::i2c::SmBus;
+use crate::log::log;
 use crate::mining::asic::Chip;
 
 pub(super) const DEF: Def = Def {
     facts: PLUS2_FACTS,
     profile,
+    hw: QAXE_HW,
+    detect: None,
+    init: Some(probe_rev7),
 };
 
 /// The NerdQAxe++ and the boards built on it: BM1370, the chips 10 °C
@@ -55,5 +62,29 @@ pub(super) fn profile(d: &Detect) -> Profile {
         min_difficulty_dual_pool: 256,
         vr_frequency: Chip::Bm1370.default_vr_frequency(),
         ..nerdqaxe_plus::profile(d)
+    }
+}
+
+/// A rev7 board carries a TPS546 (two domains, 2.4 V out) instead of the
+/// TPS53647: the regulator, the profile's rev7 values and the settings
+/// follow it.
+pub(super) fn probe_rev7(b: &Board) {
+    if tps546::probe(&mut SmBus) {
+        log!(
+            Info,
+            c"nerdqaxeplus2",
+            "NerdQAxe++ rev7 TPS546 regulator detected"
+        );
+        let mut hw = b.hw();
+        if !matches!(hw.buck, Buck::Rev7(_)) {
+            let mut c = tps546::Config::rev7_dual();
+            c.vout_min = 2.0;
+            c.vout_command = 2.4;
+            hw.buck = Buck::Rev7(Tps546::new(tps546::Variant::Rev7, c, 2));
+            drop(hw);
+            let mut s = b.state();
+            s.apply_rev7();
+            s.load_settings();
+        }
     }
 }

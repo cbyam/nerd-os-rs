@@ -1,6 +1,6 @@
 //! NerdOCTAXE+: the NerdQAxe+ with eight BM1368.
 
-use super::{nerdqaxe_plus, Def};
+use super::{nerdqaxe_plus, ChipTemps, Def, HwDef, QAXE_HW};
 use crate::board::profile::{s, Detect, Facts, Platform, Profile};
 
 pub(super) const DEF: Def = Def {
@@ -14,6 +14,12 @@ pub(super) const DEF: Def = Def {
         own_log_tag: c"nerdqaxe+",
     },
     profile,
+    hw: HwDef {
+        chip_temps: ChipTemps::Asics,
+        ..QAXE_HW
+    },
+    detect: None,
+    init: None,
 };
 
 fn profile(d: &Detect) -> Profile {

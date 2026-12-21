@@ -27,6 +27,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
 
 use crate::board::board_core::Limits;
+use crate::board::defs::{def, ChipTemps, Eth, Regulator};
 use crate::board::power::{Params, Variant};
 use crate::board::profile::{BoardId, Detect, Pid, Platform, Profile};
 use crate::config;
@@ -37,8 +38,6 @@ use crate::drivers::tps536x7::{Chip, Tps536x7};
 use crate::drivers::tps546::{self, Tps546};
 use crate::idf::i2c::SmBus;
 use crate::log::log;
-
-use BoardId::*;
 
 // control pins of the NerdQAxe family
 const QAXE_VREG_EN: c_int = 10;
@@ -52,25 +51,18 @@ const NEXUS_ASIC_RST: c_int = 1;
 // the NerdAxe family
 const AXE_PWR_EN: c_int = 10;
 const AXE_ASIC_RST: c_int = 1;
-const GAIA_LDO_EN: c_int = 12;
 // Q1370/Q1373: FXL6408 pins
 const EXP_ASIC_RESET: u8 = 0;
 const EXP_VREG: u8 = 1;
 const EXP_LDO: u8 = 2;
-const EXP_TMUX_A0: u8 = 3;
-const EXP_TMUX_A1: u8 = 4;
+pub(super) const EXP_TMUX_A0: u8 = 3;
+pub(super) const EXP_TMUX_A1: u8 = 4;
 /// the CAN slave DIP switch (Q1370 expander, NerdQAxe CAN extension)
 const EXP_CAN_SLAVE: u8 = 5;
-const Q1373_PHASE_DETECT: u8 = 6;
-const Q1373_ETH_DETECT: u8 = 7;
 /// Q1370: GPIO3 holds the FXL6408 in reset while high
 const Q1370_IO_EXP_RESET: c_int = 3;
-/// NerdOCTAXE-γ: GPIO3 high = TPS53667
-const OCTAXE_VR_DETECT: c_int = 3;
 /// the VR sensor among the TMP1075s of the NerdQAxe family
 const VR_TMP1075: c_int = 1;
-/// the TPS53647's PMBus device code (the TPS53667's is 0x01f8)
-const TPS53667_DEVICE_CODE: u16 = 0x01f8;
 /// `EMC2101_IDEALITY_1_0319`, `EMC2101_BETA_11`
 const EMC2101_IDEALITY_1_0319: u8 = 0x24;
 const EMC2101_BETA_11: u8 = 0x00;
@@ -178,12 +170,6 @@ pub struct EthPins {
 const QAXE_HAT: EthPins = EthPins {
     sclk: 2,
     mosi: 12,
-    miso: 16,
-    cs: 21,
-};
-const GAIA_ETH: EthPins = EthPins {
-    sclk: 10,
-    mosi: 3,
     miso: 16,
     cs: 21,
 };
@@ -475,12 +461,9 @@ impl State {
     }
 
     fn variant(&self, hw: &Hw) -> Variant {
-        match self.id {
-            NerdAxe => Variant::Axe,
-            NerdAxeGamma => Variant::AxeGamma,
-            NerdAxeGaia => Variant::AxeGaia,
-            _ if matches!(hw.buck, Buck::Rev7(_)) => Variant::Rev7,
-            _ => Variant::Classic,
+        match def(self.id).hw.sequence {
+            Variant::Classic if matches!(hw.buck, Buck::Rev7(_)) => Variant::Rev7,
+            v => v,
         }
     }
 }
@@ -506,10 +489,9 @@ impl power::Hw for PowerHw<'_> {
     fn ldo(&mut self, on: bool) {
         let id = self.id;
         match platform(id) {
-            // of the NerdAxe boards only the Gaia switches an LDO
             Platform::Axe => {
-                if id == NerdAxeGaia {
-                    gaia_ldo(on)
+                if let Some(pin) = def(id).hw.ldo_pin {
+                    switched_ldo(id, pin, on)
                 }
             }
             Platform::Q1370 => {
@@ -605,14 +587,15 @@ impl power::Hw for PowerHw<'_> {
     }
 }
 
-fn gaia_ldo(on: bool) {
+/// A NerdAxe board's LDO on a GPIO of its own (`HwDef::ldo_pin`).
+fn switched_ldo(id: BoardId, pin: c_int, on: bool) {
     log!(
         Info,
-        tag(NerdAxeGaia),
+        tag(id),
         "{}",
         if on { "Enable LDO" } else { "Disable LDO" }
     );
-    gpio_set(GAIA_LDO_EN, on);
+    gpio_set(pin, on);
 }
 
 impl Board {
@@ -631,80 +614,34 @@ impl Board {
             vr_ok: true,
             asic_temp_due_us: 0,
         };
-        match id {
-            Q1370 => q1370_release_expander(),
-            Q1373 => {
-                q1370_release_expander();
-                let (six_phase, eth, tps53667) = q1373_detect(&hw.io);
-                detect = Detect {
-                    tps53667,
-                    six_phase,
-                };
-                hw.has_eth = eth;
-                hw.tps53667 = tps53667;
-                if six_phase && !tps53667 {
-                    log!(
-                        Error,
-                        c"q1373",
-                        "6-phase strap set but no TPS53667 found; staying with 4-phase TPS53647"
-                    );
-                }
-            }
-            NerdOctaxeGamma => {
-                // GPIO3 high: TPS53667 (6 phases), low or open: TPS53647
-                // SAFETY: plain ESP-IDF GPIO calls on a board pin number, no pointers
-                unsafe {
-                    sys::gpio_reset_pin(OCTAXE_VR_DETECT);
-                    sys::gpio_set_direction(OCTAXE_VR_DETECT, GPIO_MODE_INPUT);
-                    sys::gpio_set_pull_mode(OCTAXE_VR_DETECT, GPIO_PULLDOWN_ONLY);
-                }
-                delay_ms(1);
-                // SAFETY: plain ESP-IDF GPIO call on a board pin number, no pointers
-                hw.tps53667 = unsafe { sys::gpio_get_level(OCTAXE_VR_DETECT) } != 0;
-                detect.tps53667 = hw.tps53667;
-            }
-            _ => {}
+        let d = def(id);
+        if platform(id) == Platform::Q1370 {
+            q1370_release_expander();
+        }
+        if let Some(f) = d.detect {
+            detect = f(&mut hw);
         }
         let p = profile::profile(id, &detect);
 
         if platform(id) != Platform::Axe {
-            let chip = match id {
-                NerdEko => Chip::Tps53667 {
+            let chip = match d.hw.regulator {
+                Regulator::Tps53667 => Chip::Tps53667 {
                     no_phase_shedding: false,
                 },
-                Q1373 | NerdOctaxeGamma if hw.tps53667 => Chip::Tps53667 {
+                Regulator::Tps53647 { or_tps53667: true } if hw.tps53667 => Chip::Tps53667 {
                     no_phase_shedding: true,
                 },
                 _ => Chip::Tps53647,
             };
             hw.buck = Buck::Tps536x7(Tps536x7::new(chip));
         }
-        if id == NerdOctaxeGamma {
-            if hw.tps53667 {
-                log!(
-                    Info,
-                    own_tag(id),
-                    "TPS53667 voltage regulator detected (GPIO3=HIGH, 6 phases, 240A max with 24.9kΩ resistor)"
-                );
-            } else {
-                log!(
-                    Info,
-                    own_tag(id),
-                    "TPS53647 voltage regulator detected (GPIO3=LOW, 4 phases, using inherited)"
-                );
-            }
-        }
-        hw.mux = match id {
-            NerdQX => vec![Mux::new(0x4c, Select::Gpio(2, 3))],
-            NerdOctaxeGamma => vec![
-                Mux::new(0x4c, Select::Gpio(2, 12)),
-                Mux::new(0x4e, Select::Gpio(2, 12)),
-            ],
-            Q1370 | Q1373 => vec![Mux::new(0x4c, Select::Expander(EXP_TMUX_A0, EXP_TMUX_A1))],
-            _ => Vec::new(),
-        };
-        if id == NerdAxeGaia {
-            hw.has_eth = eth_probe(&GAIA_ETH);
+        hw.mux =
+            d.hw.muxes
+                .iter()
+                .map(|&(addr, select)| Mux::new(addr, select))
+                .collect();
+        if let Eth::Probed(pins) = d.hw.eth {
+            hw.has_eth = eth_probe(&pins);
         }
         Board {
             s: Mutex::new(State::new(id, p)),
@@ -778,12 +715,13 @@ impl Board {
             if !self.init_q1370(fan_invert, fan_perc) {
                 return false;
             }
-            if id == Q1373 {
+            if let Some((scale, off)) = def(id).hw.mux_cal {
                 let hw = self.hw();
                 if let Some(m) = hw.mux.first() {
-                    m.dev.set_cal(1.06, [-25.4; 4]);
+                    m.dev.set_cal(scale, off);
                 }
             }
+            self.init_board_steps(id);
             return true;
         }
 
@@ -797,6 +735,7 @@ impl Board {
             crate::drivers::emc2302::init(&mut crate::drivers::i2c::Master, fan_invert);
             self.set_fan_speed(fan_perc);
             self.set_fan_speed(fan_perc);
+            self.init_board_steps(id);
             return true;
         }
         // the CAN extension: FXL6408 + transceiver on GPIO21/16; pin 5 low
@@ -819,76 +758,16 @@ impl Board {
         gpio_output(QAXE_LDO_EN, false);
         gpio_output(QAXE_ASIC_RST, false);
 
-        match id {
-            // NerdQX and NerdOCTAXE-γ skip the rev7 probe (they called
-            // NerdQaxePlus::initBoard())
-            NerdQAxePlus2 | NerdEko | NerdHaxeGamma => {
-                if tps546::probe(&mut SmBus) {
-                    log!(
-                        Info,
-                        c"nerdqaxeplus2",
-                        "NerdQAxe++ rev7 TPS546 regulator detected"
-                    );
-                    let mut hw = self.hw();
-                    if !matches!(hw.buck, Buck::Rev7(_)) {
-                        let mut c = tps546::Config::rev7_dual();
-                        c.vout_min = 2.0;
-                        c.vout_command = 2.4;
-                        hw.buck = Buck::Rev7(Tps546::new(tps546::Variant::Rev7, c, 2));
-                        drop(hw);
-                        let mut s = self.state();
-                        s.apply_rev7();
-                        s.load_settings();
-                    }
-                }
-            }
-            NerdQX => {
-                let ok = {
-                    let mut hw = self.hw();
-                    let ok = hw.mux[0].init(&hw.io);
-                    hw.has_mux[0] = ok;
-                    ok
-                };
-                if !ok {
-                    log!(
-                        Error,
-                        own_tag(id),
-                        "TMUX probe failed. Assuming non-QX board; applying safety limits."
-                    );
-                    let mut s = self.state();
-                    s.p.abs_max_voltage_mv = 1150;
-                    s.p.abs_max_frequency = 495;
-                    s.load_settings();
-                }
-            }
-            NerdOctaxeGamma => {
-                let mut hw = self.hw();
-                for i in 0..2 {
-                    let ok = hw.mux[i].init(&hw.io);
-                    hw.has_mux[i] = ok;
-                    let (addr, range) = if i == 0 {
-                        ("0x4c", "0-3")
-                    } else {
-                        ("0x4e", "4-7")
-                    };
-                    if ok {
-                        log!(
-                            Info,
-                            own_tag(id),
-                            "TMP451 mux {i} found (ASICs {range}, addr {addr})"
-                        );
-                    } else {
-                        log!(
-                            Warn,
-                            own_tag(id),
-                            "TMP451 mux {i} not found (ASICs {range})"
-                        );
-                    }
-                }
-            }
-            _ => {}
-        }
+        self.init_board_steps(id);
         true
+    }
+
+    /// The board's own steps at the end of its platform's init
+    /// (`Def::init`: the rev7 probe, the temperature multiplexers).
+    fn init_board_steps(&self, id: BoardId) {
+        if let Some(f) = def(id).init {
+            f(self)
+        }
     }
 
     fn init_q1370(&self, fan_invert: bool, fan_perc: f32) -> bool {
@@ -915,13 +794,14 @@ impl Board {
 
     fn init_axe(&self, id: BoardId, fan_invert: bool, fan_perc: f32) -> bool {
         let t = tag(id);
-        if id == NerdAxeGaia {
+        let d = def(id);
+        if let Some(pin) = d.hw.ldo_pin {
             // SAFETY: plain ESP-IDF GPIO calls on a board pin number, no pointers
             unsafe {
-                sys::gpio_pad_select_gpio(GAIA_LDO_EN as u32);
-                sys::gpio_set_direction(GAIA_LDO_EN, GPIO_MODE_OUTPUT);
+                sys::gpio_pad_select_gpio(pin as u32);
+                sys::gpio_set_direction(pin, GPIO_MODE_OUTPUT);
             }
-            gaia_ldo(true);
+            switched_ldo(id, pin, true);
             // let the LDO rail settle before I2C
             delay_ms(100);
         }
@@ -932,7 +812,7 @@ impl Board {
             return false;
         }
         crate::drivers::emc2101::init(&mut crate::drivers::i2c::Master, fan_invert);
-        if id == NerdAxe {
+        if matches!(d.hw.regulator, Regulator::Ds4432u) {
             self.set_fan_speed(fan_perc);
             gpio_output(AXE_PWR_EN, true);
             gpio_output(AXE_ASIC_RST, false);
@@ -948,22 +828,22 @@ impl Board {
         );
         self.set_fan_speed(fan_perc);
         let tps = axe_tps();
-        if id == NerdAxeGaia {
-            tps.set_vin_config(10.5, 9.5, 10.5, 14.0);
-            tps.set_iout_config(28.0, 33.0);
-            // the BM1373 runs at 0.9..1.04 V: with the 1:2 divider that is
-            // inside the recommended VOUT_COMMAND range (0.5..1.5 V,
-            // TPS546D24A datasheet table 7-1; with 0.25 it is 1..3 V), and
-            // 1.4 V is the highest valid VOUT_COMMAND there (table 7-34)
-            tps.set_vout_range(0.5, 0.8, 1.4);
+        let setup = match d.hw.regulator {
+            Regulator::AxeTps546(setup) => setup,
+            _ => None,
+        };
+        if let Some(c) = setup {
+            tps.set_vin_config(c.vin[0], c.vin[1], c.vin[2], c.vin[3]);
+            tps.set_iout_config(c.iout[0], c.iout[1]);
+            tps.set_vout_range(c.vout_range[0], c.vout_range[1], c.vout_range[2]);
         }
         if tps.init(&mut SmBus) != 0 {
             log!(Error, t, "TPS546 init failed!");
             self.hw().vr_ok = false;
             return false;
         }
-        if id == NerdAxeGaia {
-            tps.set_frequency(&mut SmBus, 400);
+        if let Some(c) = setup {
+            tps.set_frequency(&mut SmBus, c.frequency_khz);
         }
         self.set_voltage(0.0);
         gpio_output(AXE_ASIC_RST, false);
@@ -984,8 +864,9 @@ impl Board {
         }
         let (id, params) = {
             let s = self.state();
-            let init_voltage_mv = match s.id {
-                NerdAxe => s.asic_voltage_mv,
+            // a DS4432U starts at the target
+            let init_voltage_mv = match def(s.id).hw.regulator {
+                Regulator::Ds4432u => s.asic_voltage_mv,
                 _ => s.p.init_voltage_mv,
             };
             let params = Params {
@@ -1177,8 +1058,8 @@ impl Board {
             let s = self.state();
             (s.id, s.num_temp_sensors, s.initialized)
         };
-        match id {
-            NerdAxe => {
+        match def(id).hw.regulator {
+            Regulator::Ds4432u => {
                 if index > 0 {
                     0.0
                 } else {
@@ -1186,7 +1067,7 @@ impl Board {
                         + 5.0
                 }
             }
-            NerdAxeGamma | NerdAxeGaia => {
+            Regulator::AxeTps546(_) => {
                 if !initialized {
                     return crate::drivers::emc2101::internal_temp(&mut crate::drivers::i2c::Master)
                         as f32
@@ -1225,9 +1106,10 @@ impl Board {
 
     pub fn vr_temp(&self) -> f32 {
         let id = self.id();
-        match id {
-            NerdAxe => 0.0,
-            NerdAxeGamma | NerdAxeGaia => {
+        let d = def(id);
+        match d.hw.regulator {
+            Regulator::Ds4432u => 0.0,
+            Regulator::AxeTps546(_) => {
                 let t = axe_tps().temperature(&mut SmBus);
                 log!(
                     Info,
@@ -1243,9 +1125,10 @@ impl Board {
                     Buck::Rev7(d) => d.temperature(&mut SmBus),
                     _ => crate::drivers::tmp1075::read_temperature(VR_TMP1075),
                 };
-                // the TPS53667 reads 8 °C low on the NerdOCTAXE-γ
-                if id == NerdOctaxeGamma && hw.tps53667 {
-                    t + 8.0
+                // a TPS53667 that reads low on this board
+                let offset = d.hw.tps53667_vr_offset_c;
+                if hw.tps53667 && offset != 0.0 {
+                    t + offset
                 } else {
                     t
                 }
@@ -1264,16 +1147,15 @@ impl Board {
 
     /// 0 vin, 1 iin, 2 pin, 3 vout, 4 iout, 5 pout
     pub fn power(&self, what: c_int) -> f32 {
-        let id = self.id();
-        match id {
-            NerdAxe => match what {
+        match def(self.id()).hw.regulator {
+            Regulator::Ds4432u => match what {
                 0 => crate::drivers::ina260::voltage(&mut crate::drivers::i2c::Master) / 1000.0,
                 1 => crate::drivers::ina260::current(&mut crate::drivers::i2c::Master) / 1000.0,
                 2 => crate::drivers::ina260::power(&mut crate::drivers::i2c::Master) / 1000.0,
                 3 => crate::idf::adc::vcore_mv() as f32 / 1000.0,
                 _ => 0.0,
             },
-            NerdAxeGamma | NerdAxeGaia => {
+            Regulator::AxeTps546(_) => {
                 let tps = axe_tps();
                 let pin = || tps.vout(&mut SmBus) * tps.iout(&mut SmBus) + AXE_POWER_OFFSET;
                 match what {
@@ -1333,14 +1215,11 @@ impl Board {
             let s = self.state();
             (s.id, s.p.asic_count, s.shutdown)
         };
-        let reads = matches!(
-            id,
-            NerdQAxePlus | NerdOctaxePlus | NerdQX | NerdOctaxeGamma | Q1370 | Q1373
-        );
-        if !reads {
+        let source = def(id).hw.chip_temps;
+        if source == ChipTemps::None {
             return;
         }
-        if (id == NerdQAxePlus || id == NerdOctaxePlus) && self.asic.get().is_none() {
+        if source == ChipTemps::Asics && self.asic.get().is_none() {
             return;
         }
         // in shutdown the LDOs are off: no stale values
@@ -1351,8 +1230,9 @@ impl Board {
             return;
         }
         let mut hw = self.hw();
-        match id {
-            NerdQAxePlus | NerdOctaxePlus => {
+        match source {
+            ChipTemps::None => {}
+            ChipTemps::Asics => {
                 let now = crate::util::cutil::now_us();
                 if hw.asic_temp_due_us == 0 {
                     hw.asic_temp_due_us = now + ASIC_TEMP_PERIOD_US;
@@ -1365,9 +1245,8 @@ impl Board {
                     self.with_asic((), |a| a.run(|d, u| d.request_chip_temp(u)));
                 }
             }
-            NerdOctaxeGamma => {
-                // two muxes with 4 chips each, the same select lines
-                for mux in 0..2 {
+            ChipTemps::MuxPerFour => {
+                for mux in 0..hw.mux.len() {
                     if !hw.has_mux[mux] {
                         continue;
                     }
@@ -1383,7 +1262,7 @@ impl Board {
                     }
                 }
             }
-            _ => {
+            ChipTemps::Mux => {
                 if !hw.has_mux[0] {
                     log!(Error, own_tag(id), "TMUX not detected.");
                     return;
@@ -1425,37 +1304,25 @@ impl Board {
     }
 
     pub fn has_ethernet(&self) -> bool {
-        let id = self.id();
         let hw = self.hw();
-        match id {
-            Q1370 => true,
-            Q1373 | NerdAxeGaia => hw.has_eth,
-            NerdAxe | NerdAxeGamma => false,
-            _ => hw.hat_detected,
+        match def(self.id()).hw.eth {
+            Eth::None => false,
+            Eth::OnBoard => true,
+            Eth::Strapped | Eth::Probed(_) => hw.has_eth,
+            Eth::Hat => hw.hat_detected,
         }
     }
 
     /// The W5500 pins of an ethernet HAT; None without one.
     pub fn eth_pins(&self) -> Option<EthPins> {
-        let id = self.id();
         let hw = self.hw();
-        match id {
-            NerdAxeGaia => Some(GAIA_ETH),
-            // Nexus S1: its W5500 is on board (SPI 11/13/12, CS 10), not on
-            // the HAT pins, whose chip select GPIO21 is its regulator enable
-            _ if matches!(
-                platform(id),
-                Platform::Axe | Platform::Q1370 | Platform::Nexus
-            ) =>
-            {
-                None
-            }
+        match def(self.id()).hw.eth {
+            Eth::Probed(pins) => Some(pins),
             // the CAN HAT uses GPIO16/21; the temperature muxes' select
-            // lines are GPIO2/12 (SCLK/MOSI)
-            _ if hw.has_can_ext => None,
-            NerdQX if hw.has_mux[0] => None,
-            NerdOctaxeGamma if hw.has_mux[0] || hw.has_mux[1] => None,
-            _ => Some(QAXE_HAT),
+            // lines are GPIO2/3 or GPIO2/12 (SCLK/MOSI)
+            Eth::Hat if hw.has_can_ext || hw.has_mux.iter().any(|&m| m) => None,
+            Eth::Hat => Some(QAXE_HAT),
+            Eth::None | Eth::OnBoard | Eth::Strapped => None,
         }
     }
 
@@ -1537,61 +1404,6 @@ impl Board {
 fn q1370_release_expander() {
     gpio_output(Q1370_IO_EXP_RESET, false);
     delay_ms(2);
-}
-
-/// Q1373: the straps on the FXL6408 and the regulator's device code; (six
-/// phases, ethernet, TPS53667). Defaults without straps: 4 phases,
-/// ethernet.
-fn q1373_detect(io: &Fxl6408) -> (bool, bool, bool) {
-    let t = c"q1373";
-    let (mut six, mut eth) = (false, true);
-    // I2C and the expander are needed here already; init() initializes
-    // them again later
-    if crate::idf::i2c::init() != 0 {
-        log!(
-            Error,
-            t,
-            "I2C init failed; keeping defaults (4 phases, ethernet)"
-        );
-        return (six, eth, false);
-    }
-    if !io.init(&mut Master, &mut std::thread::sleep) {
-        log!(
-            Error,
-            t,
-            "FXL6408 init failed; keeping defaults (4 phases, ethernet)"
-        );
-        return (six, eth, false);
-    }
-    io.enable_pull_up(&mut Master, Q1373_PHASE_DETECT);
-    io.enable_pull_up(&mut Master, Q1373_ETH_DETECT);
-    // let the pins settle
-    delay_ms(1);
-    match io.read_pin(&mut Master, Q1373_PHASE_DETECT) {
-        Ok(level) => six = !level,
-        Err(_) => log!(
-            Error,
-            t,
-            "failed to read phase detect pin; assuming 4 phases"
-        ),
-    }
-    match io.read_pin(&mut Master, Q1373_ETH_DETECT) {
-        Ok(level) => eth = level,
-        Err(_) => log!(Error, t, "failed to read ETH detect pin; assuming ethernet"),
-    }
-    // the regulator by its device code, independent of the phase strap
-    // (BOM variants fit the TPS53667 with 4 phases)
-    let code = Tps536x7::device_code(&mut SmBus);
-    let tps53667 = code == TPS53667_DEVICE_CODE;
-    log!(
-        Info,
-        t,
-        "detection: VR device code {code:04x} ({}), {} phases, ethernet {}",
-        if tps53667 { "TPS53667" } else { "TPS53647" },
-        if six { 6 } else { 4 },
-        if eth { "populated" } else { "not populated" }
-    );
-    (six, eth, tps53667)
 }
 
 /// The number of chip temperature sensors (TMP1075 0, 2, 3; 1 is the VR's).
@@ -1844,7 +1656,9 @@ pub mod api {
 
 #[cfg(test)]
 mod tests {
+    use super::defs::GAIA_ETH;
     use super::*;
+    use BoardId::*;
 
     fn board(id: BoardId) -> Board {
         Board::new(id)

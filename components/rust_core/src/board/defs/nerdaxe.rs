@@ -1,7 +1,8 @@
 //! NerdAxe: one BM1366; a DS4432U trims the core voltage, an INA260
 //! measures the input. The base of the NerdAxe family.
 
-use super::Def;
+use super::{ChipTemps, Def, Eth, HwDef, Regulator};
+use crate::board::power::Variant;
 use crate::board::profile::{s, Detect, Facts, Pid, Platform, Profile, PID_DEFAULT};
 use crate::mining::asic::Chip;
 
@@ -16,6 +17,9 @@ pub(super) const DEF: Def = Def {
         own_log_tag: c"nerdaxe",
     },
     profile,
+    hw: AXE_HW,
+    detect: None,
+    init: None,
 };
 
 static F_AXE: [u32; 9] = [400, 425, 450, 475, 485, 500, 525, 550, 575];
@@ -76,3 +80,16 @@ pub(super) fn profile(_: &Detect) -> Profile {
         tps53667: false,
     }
 }
+
+/// The NerdAxe's hardware: no regulator on I2C, no LDO, no multiplexers,
+/// no Ethernet.
+pub(super) const AXE_HW: HwDef = HwDef {
+    regulator: Regulator::Ds4432u,
+    sequence: Variant::Axe,
+    ldo_pin: None,
+    muxes: &[],
+    mux_cal: None,
+    chip_temps: ChipTemps::None,
+    eth: Eth::None,
+    tps53667_vr_offset_c: 0.0,
+};

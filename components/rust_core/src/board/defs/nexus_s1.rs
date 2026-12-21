@@ -3,7 +3,7 @@
 //! (not supported). GPIO21, the HAT's chip select, is its regulator enable:
 //! no HAT and no CAN extension.
 
-use super::{nerdqaxe_plus2, Def};
+use super::{nerdqaxe_plus2, Def, Eth, HwDef, QAXE_HW};
 use crate::board::profile::{pid, s, Detect, Facts, Platform, Profile};
 use crate::mining::asic::Chip;
 
@@ -18,6 +18,12 @@ pub(super) const DEF: Def = Def {
         own_log_tag: c"nexus",
     },
     profile,
+    hw: HwDef {
+        eth: Eth::None,
+        ..QAXE_HW
+    },
+    detect: None,
+    init: None,
 };
 
 /// Stock is 450 MHz / 950 mV (about 148 W); the envelope is stock plus 25

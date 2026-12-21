@@ -6,13 +6,17 @@
 //! 0x15a4) that the NerdQAxe+ constructor set before the Q1370 replaced the
 //! ASIC driver.
 
-use super::{nerdqaxe_plus, nerdqaxe_plus2, Def};
+use super::{nerdqaxe_plus, nerdqaxe_plus2, ChipTemps, Def, Eth, HwDef, QAXE_HW};
 use crate::board::profile::{pid, s, Detect, Facts, Platform, Profile, PID_DEFAULT};
+use crate::board::{Select, EXP_TMUX_A0, EXP_TMUX_A1};
 use crate::mining::asic::Chip;
 
 pub(super) const DEF: Def = Def {
     facts: Q1370_FACTS,
     profile,
+    hw: Q1370_HW,
+    detect: None,
+    init: None,
 };
 
 pub(super) const Q1370_FACTS: Facts = Facts {
@@ -60,3 +64,11 @@ pub(super) fn profile(d: &Detect) -> Profile {
         }
     }
 }
+
+/// The Q1370's hardware: the multiplexer on the expander, Ethernet on board.
+pub(super) const Q1370_HW: HwDef = HwDef {
+    muxes: &[(0x4c, Select::Expander(EXP_TMUX_A0, EXP_TMUX_A1))],
+    chip_temps: ChipTemps::Mux,
+    eth: Eth::OnBoard,
+    ..QAXE_HW
+};

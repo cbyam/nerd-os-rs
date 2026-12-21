@@ -1,11 +1,17 @@
 //! NerdEKO: the NerdQAxe++ with twelve BM1370 on a 6-phase TPS53667.
 
-use super::{nerdqaxe_plus2, Def};
+use super::{nerdqaxe_plus2, Def, HwDef, Regulator, QAXE_HW};
 use crate::board::profile::{s, Detect, Profile};
 
 pub(super) const DEF: Def = Def {
     facts: nerdqaxe_plus2::PLUS2_FACTS,
     profile,
+    hw: HwDef {
+        regulator: Regulator::Tps53667,
+        ..QAXE_HW
+    },
+    detect: None,
+    init: Some(nerdqaxe_plus2::probe_rev7),
 };
 
 fn profile(d: &Detect) -> Profile {

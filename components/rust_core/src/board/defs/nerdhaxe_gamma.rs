@@ -1,11 +1,14 @@
 //! NerdHaxe-γ: the NerdQAxe++ with six BM1370 and four phases.
 
-use super::{nerdqaxe_plus2, Def};
+use super::{nerdqaxe_plus2, Def, QAXE_HW};
 use crate::board::profile::{s, Detect, Profile};
 
 pub(super) const DEF: Def = Def {
     facts: nerdqaxe_plus2::PLUS2_FACTS,
     profile,
+    hw: QAXE_HW,
+    detect: None,
+    init: Some(nerdqaxe_plus2::probe_rev7),
 };
 
 fn profile(d: &Detect) -> Profile {

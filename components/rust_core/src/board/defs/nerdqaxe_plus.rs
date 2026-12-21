@@ -1,7 +1,7 @@
 //! NerdQAxe+: four BM1368 on a TPS53647, two fans on an EMC2302, the HAT
 //! header and the CAN extension. The base of the NerdQAxe family.
 
-use super::Def;
+use super::{ChipTemps, Def, HwDef, QAXE_HW};
 use crate::board::profile::{pid, s, Detect, Facts, Platform, Profile, PID_DEFAULT};
 use crate::mining::asic::Chip;
 
@@ -17,6 +17,12 @@ pub(super) const DEF: Def = Def {
         own_log_tag: c"nerdqaxe+",
     },
     profile,
+    hw: HwDef {
+        chip_temps: ChipTemps::Asics,
+        ..QAXE_HW
+    },
+    detect: None,
+    init: None,
 };
 
 static F_NQP: [u32; 9] = [400, 425, 450, 475, 490, 500, 525, 550, 575];

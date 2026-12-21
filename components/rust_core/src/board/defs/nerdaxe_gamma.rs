@@ -1,6 +1,7 @@
 //! NerdAxeGamma: the NerdAxe with one BM1370 and a TPS546.
 
-use super::{nerdaxe, nerdqaxe_plus2::V_BM1370, Def};
+use super::{nerdaxe, nerdqaxe_plus2::V_BM1370, Def, HwDef, Regulator};
+use crate::board::power::Variant;
 use crate::board::profile::{pid, s, Detect, Facts, Platform, Profile, PID_DEFAULT};
 use crate::mining::asic::Chip;
 
@@ -15,6 +16,13 @@ pub(super) const DEF: Def = Def {
         own_log_tag: c"nerdaxeGamma",
     },
     profile,
+    hw: HwDef {
+        regulator: Regulator::AxeTps546(None),
+        sequence: Variant::AxeGamma,
+        ..nerdaxe::AXE_HW
+    },
+    detect: None,
+    init: None,
 };
 
 static F_GAMMA: [u32; 5] = [500, 515, 525, 550, 575];

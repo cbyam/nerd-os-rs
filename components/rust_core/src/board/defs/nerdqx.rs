@@ -1,8 +1,10 @@
 //! NerdQX: the NerdQAxe++ pushed further, with a TMP451 behind a
 //! multiplexer for the chip temperatures.
 
-use super::{nerdqaxe_plus2, Def};
+use super::{nerdqaxe_plus2, ChipTemps, Def, HwDef, QAXE_HW};
 use crate::board::profile::{pid, s, Detect, Facts, Profile, PID_DEFAULT};
+use crate::board::{Board, Select};
+use crate::log::log;
 use core::ffi::c_int;
 
 pub(super) const DEF: Def = Def {
@@ -11,6 +13,13 @@ pub(super) const DEF: Def = Def {
         ..nerdqaxe_plus2::PLUS2_FACTS
     },
     profile,
+    hw: HwDef {
+        muxes: &[(0x4c, Select::Gpio(2, 3))],
+        chip_temps: ChipTemps::Mux,
+        ..QAXE_HW
+    },
+    detect: None,
+    init: Some(init),
 };
 
 static F_NQX: [u32; 22] = [
@@ -76,5 +85,28 @@ fn profile(d: &Detect) -> Profile {
         default_theme: s(c"default"),
         vr_frequency: 35000,
         ..nerdqaxe_plus2::profile(d)
+    }
+}
+
+/// Its multiplexer tells a NerdQX from the NerdQAxe++ it is built on;
+/// without it, the NerdQAxe++'s limits. (It skips the rev7 probe: the
+/// former NerdQX called NerdQaxePlus::initBoard().)
+fn init(b: &Board) {
+    let ok = {
+        let mut hw = b.hw();
+        let ok = hw.mux[0].init(&hw.io);
+        hw.has_mux[0] = ok;
+        ok
+    };
+    if !ok {
+        log!(
+            Error,
+            c"NerdQX",
+            "TMUX probe failed. Assuming non-QX board; applying safety limits."
+        );
+        let mut s = b.state();
+        s.p.abs_max_voltage_mv = 1150;
+        s.p.abs_max_frequency = 495;
+        s.load_settings();
     }
 }
