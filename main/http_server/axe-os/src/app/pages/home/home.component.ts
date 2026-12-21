@@ -78,6 +78,7 @@ import { maxAsicTemp,
   isBarMax,
   BAR_LIMITS,
   poolDiff,
+  diffParts,
   protoLabel,
   blockAge,
   abbrevMiddle,
@@ -449,6 +450,7 @@ export class HomeComponent implements AfterViewChecked, OnInit, OnDestroy {
 	public asicCoreVoltageMax(info: any): number { return this.asicVoltMax(info); }
 
   public poolDiff = poolDiff;
+  public diffParts = diffParts;
   public protoLabel = protoLabel;
   public blockAge = blockAge;
   public abbrevMiddle = abbrevMiddle;
