@@ -132,15 +132,6 @@ export class HomeGaiaComponent extends HomeComponent {
     return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
   }
 
-  /** The coinbase check of a pool: 'off', 'wait' (nothing checked yet),
-   * 'ok' or 'fail'. */
-  public coinbaseState(poolIdx: number): 'off' | 'wait' | 'ok' | 'fail' {
-    if (this.getPoolVerifyMode(poolIdx) === 0) return 'off';
-    const color = this.getPoolVerificationColor(poolIdx);
-    if (color === null) return 'wait';
-    return color === '#f44336' ? 'fail' : 'ok';
-  }
-
   /** The pool has any of the operator's timing. */
   public hasTiming(pool: IDashboardV2Pool | null | undefined): boolean {
     return !!pool && (pool.shareResponseMs != null || pool.lastShareAge != null

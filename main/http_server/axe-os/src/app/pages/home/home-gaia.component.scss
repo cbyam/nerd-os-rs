@@ -802,10 +802,6 @@
   padding-top: 0.5rem;
   border-top: 1px dashed var(--border-basic-color-3, rgba(255, 255, 255, 0.08));
 }
-.nerd-ops-cb.is-ok   { color: var(--color-success-500); }
-.nerd-ops-cb.is-fail { color: var(--color-danger-500); }
-.nerd-ops-cb.is-off,
-.nerd-ops-cb.is-wait { color: var(--text-hint-color); }
 
 .nerd-asics { margin-top: 1rem; }
 .nerd-asics__head {

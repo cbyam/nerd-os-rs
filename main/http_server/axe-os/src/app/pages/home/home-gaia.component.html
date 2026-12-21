@@ -275,7 +275,7 @@
               <span class="nerd-pool__stat-label">Alloc</span>
             </div>
           </div>
-          <!-- Gaia Ops: how fast the pool works, and its coinbase check -->
+          <!-- Gaia Ops: how fast the pool works (the coinbase check is the user's colour) -->
           <div class="nerd-pool__stats nerd-pool__ops" *ngIf="ops && pool?.connected && !pool?.verifyBlocked">
             <div class="nerd-pool__stat" *ngIf="pool?.shareResponseMs != null"
                  [attr.title]="pool?.shareResponseLastMs != null ? (('OPS.LATEST' | translate) + ': ' + (pool.shareResponseLastMs | number:'1.0-0') + ' ms') : null">
@@ -294,10 +294,6 @@
                  [attr.title]="('OPS.LAG_HINT' | translate) + (pool?.blockLagLastMs != null ? (' · ' + ('OPS.LATEST' | translate) + ': ' + (pool.blockLagLastMs | number:'1.0-0') + ' ms') : '')">
               <span class="nerd-pool__stat-value">{{ pool.blockLagMs | number:'1.0-0' }}<span class="u">ms</span></span>
               <span class="nerd-pool__stat-label">{{ 'OPS.BLOCK_LAG' | translate }}</span>
-            </div>
-            <div class="nerd-pool__stat" *ngIf="coinbaseState(getVerifyPoolIdx(idx, fallback)) as cb">
-              <span class="nerd-pool__stat-value nerd-ops-cb" [ngClass]="'is-' + cb">{{ ('OPS.COINBASE_' + (cb | uppercase)) | translate }}</span>
-              <span class="nerd-pool__stat-label">{{ 'OPS.COINBASE' | translate }}</span>
             </div>
           </div>
           <ng-template #poolDown>
