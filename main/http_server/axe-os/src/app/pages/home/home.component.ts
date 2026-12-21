@@ -79,6 +79,7 @@ import { maxAsicTemp,
   BAR_LIMITS,
   poolDiff,
   diffParts,
+  diffText,
   protoLabel,
   blockAge,
   abbrevMiddle,
@@ -451,6 +452,7 @@ export class HomeComponent implements AfterViewChecked, OnInit, OnDestroy {
 
   public poolDiff = poolDiff;
   public diffParts = diffParts;
+  public diffText = diffText;
   public protoLabel = protoLabel;
   public blockAge = blockAge;
   public abbrevMiddle = abbrevMiddle;

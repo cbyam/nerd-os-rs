@@ -328,6 +328,12 @@ export function diffParts(v: number | null | undefined): ValueUnit {
   return { value: (v < 0 ? '-' : '') + value, unit: units[i] };
 }
 
+/** diffParts as one string: "4.10 K", "512". */
+export function diffText(v: number | null | undefined): string {
+  const d = diffParts(v);
+  return d.unit ? `${d.value} ${d.unit}` : d.value;
+}
+
 export function poolDiff(pool: unknown): number {
   const p: any = pool as any;
   const v = p?.diff ?? p?.difficulty ?? p?.poolDiff ?? p?.poolDifficulty;
