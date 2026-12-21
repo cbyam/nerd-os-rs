@@ -35,6 +35,7 @@ when it switches with the web flasher.
 | NerdEKO | `NERDEKO` | 12× BM1370 |
 | Q1370 | `Q1370` | 4× BM1370 |
 | Q1373 | `Q1373` | 4× BM1373 |
+| BitLuck Nexus S1 | `NEXUSS1` | 4× BM1373 (WiFi only, its Ethernet port is not supported) |
 
 ## Features
 
@@ -53,6 +54,9 @@ when it switches with the web flasher.
   new best difficulty, failed coinbase verification, and an optional metrics
   message every 1 to 24 hours
 - Fan control: manual, automatic, or PID towards a target temperature
+- Tuning modes: manual, the board's defaults, Eco (most hashes per joule) or
+  Max (most hashes within the power, temperature and fan limits), with a
+  clock per chip; the tuner keeps watching and backs off on a warm day
 - Protection: overheat shutdown, and the voltage regulator's protection
   faults (over-current etc.) shown on the display and in the web UI
 - Display: screen cycle, found-block screen, auto screen off with a
@@ -96,11 +100,14 @@ if flashing does not start.
 ## Building
 
 Builds run in Docker only; nothing besides Docker is needed on the host. The
-image [`shufps/esp-idf-builder-rs:5.3.6`](https://hub.docker.com/r/shufps/esp-idf-builder-rs)
-contains ESP-IDF 5.3.6, the Rust Xtensa toolchain, Node.js for the web UI,
-`esptool.py`, `bitaxetool` and `nvs_partition_gen.py`. The scripts in
-[`docker/`](docker/) pull it on first use; `./docker/build_docker.sh` builds
-it locally from [`docker/Dockerfile`](docker/Dockerfile) instead.
+image contains ESP-IDF 5.3.6, the Rust Xtensa toolchain (esp 1.100.0.0),
+Node.js for the web UI, `esptool.py`, `bitaxetool` and
+`nvs_partition_gen.py`. On this branch the scripts in [`docker/`](docker/)
+use `esp-idf-builder-rs:5.3.6-rust1.100`, built locally once with
+`./docker/build_docker.sh` from [`docker/Dockerfile`](docker/Dockerfile)
+(native on x86_64 and arm64 hosts). The published
+[`shufps/esp-idf-builder-rs:5.3.6`](https://hub.docker.com/r/shufps/esp-idf-builder-rs)
+has esp 1.80.0.0, which no longer builds this branch.
 
 ```bash
 git clone --recursive https://github.com/shufps/nerd-os-rs
@@ -148,7 +155,7 @@ without settings, `-u` one with only the firmware, web UI and OTA data.
 ```bash
 docker run --rm -v "$PWD":/home/builder/project \
     -w /home/builder/project/components/rust_core \
-    shufps/esp-idf-builder-rs:5.3.6 \
+    esp-idf-builder-rs:5.3.6-rust1.100 \
     bash -c 'cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test --release'
 ```
 

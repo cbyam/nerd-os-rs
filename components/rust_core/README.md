@@ -11,6 +11,7 @@ to C: `app_main` and `ws_log_enqueue` (for `ws_log.c`).
 | `board/` | board detection and profiles, power and limits, boot and the firmware entry |
 | `drivers/` | chip drivers (TPS546, TPS536x7, EMC2101/2302, INA260, TMP451/1075, DS4432U, FXL6408, W5500), I2C and UART |
 | `power/` | the power task (telemetry, faults, overheat), fan control |
+| `tune/` | the tuner (Default, Eco, Max, per-chip clocks; the engine without firmware imports) and its task |
 | `mining/` | jobs, the mining tasks, hashrate, history, the ASIC drivers (`asic/`) |
 | `pool/` | the pool manager, statistics, coinbase verification, Stratum v1/v2 and their transport |
 | `net/` | Wi-Fi, Ethernet and the network manager, DNS, mDNS, ping |
@@ -52,7 +53,7 @@ it on the host:
 
 ```sh
 cargo install espup --locked   # or download a release binary
-espup install --targets esp32s3 --toolchain-version 1.80.0.0
+espup install --targets esp32s3 --toolchain-version 1.100.0.0
 ```
 
 `idf.py build` then runs cargo automatically.
@@ -82,8 +83,9 @@ cargo test --release
 
 - `posix_stubs.c` provides a `chmod` stub. Without it, the linker takes
   `chmod` from libnosys, whose `dir.o` clashes with the ESP-IDF vfs.
-- Panics trap immediately (`panic_immediate_abort`), and the ESP-IDF panic
-  handler prints the backtrace. Configuring with
+- Panics trap immediately (the `immediate-abort` panic strategy, set by
+  `CMakeLists.txt`; before Rust 1.100 it was the `panic_immediate_abort`
+  build-std feature), and the ESP-IDF panic handler prints the backtrace. Configuring with
   `-DRUST_CORE_PANIC_MESSAGES=ON` keeps Rust's panic messages but costs about
   60 KB of flash.
 - Cost at the time of the port: +6 KB firmware size compared to the C version.
@@ -92,7 +94,9 @@ cargo test --release
   `bindings.h` include, with `layout_check.c`'s flags from the build's
   `compile_commands.json`, so the Rust code sees the real struct layouts for
   this sdkconfig. bindgen needs the Xtensa-aware libclang of espup's
-  esp-clang (`LIBCLANG_PATH`, set in the Docker image). A new IDF header goes
+  esp-clang (`LIBCLANG_PATH`, set in the Docker image). espup 0.19 brings
+  libclang 22, which needs bindgen 0.72.1 or newer: older ones generate
+  opaque structs. A new IDF header goes
   into `bindings.h`, and its component into `PRIV_REQUIRES` in
   `CMakeLists.txt`.
 - On the host there are no bindings: the modules keep stubs and simple

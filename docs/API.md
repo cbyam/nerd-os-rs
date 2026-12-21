@@ -258,6 +258,8 @@ Full device configuration. Used by the Settings page.
 
   "frequency": 525,
   "coreVoltage": 1150,
+  "tuneMode": "manual",
+  "chipTrims": [0, 0, 0, -20],
   "vrFrequency": 500,
   "defaultFrequency": 490,
   "defaultCoreVoltage": 1150,
@@ -350,6 +352,8 @@ Accepts the same structure as `GET /api/v2/settings`. Pool settings use the `poo
 
   "frequency": 525,
   "coreVoltage": 1150,
+  "chipTrims": [0, 0, 0, -20],
+  "tuneMode": "max",
   "stratumDifficulty": 1000,
 
   "poolMode": 0,
@@ -392,7 +396,54 @@ Accepts the same structure as `GET /api/v2/settings`. Pool settings use the `poo
 
 **Response**: `200 OK` (empty body). Device subsystems are automatically reloaded after saving.
 
+- `chipTrims`: each chip's clock relative to `frequency`, in whole MHz, in chain order, at most ±50 (else the array is ignored). Trimmed chips walk to their clock in steps of at most 6.25 MHz once the chain reaches `frequency`. No chip goes past the board's maximum.
+- `tuneMode`: `"manual"` (the settings as saved), `"default"` (the board's default frequency and voltage), `"eco"` or `"max"` (see [Tuner](#tuner)). While a mode other than `manual` runs, the tuner sets the frequency, voltage and trims; the saved values stay and come back with `manual`.
+- `tuneRestart`: `true` forgets the tuner's lock and searches again.
+
 ---
+
+### Tuner
+
+#### `GET /api/v2/tuner`
+
+What the tuner is doing. `mode` is always there; the rest only while a mode other than `manual` runs.
+
+- `eco` climbs from the defaults in 12.5 MHz steps while the joules per terahash fall, without adding voltage.
+- `max` climbs from the saved frequency (or the defaults, if higher) until 1 °C under where the fans run out, 97 % fan duty or 95 % of the power limit, adding up to four 10 mV steps where errors appear.
+
+Each step is measured for 5 minutes after a 2 minute warm-up. At the best step the voltage comes down while the hashrate holds. Then each chip: one under 97 % of its clock's hashrate (cores failing) goes down 10 MHz, and on `max` one at 98.5 % or better goes up 10 MHz. Then the tuner watches 10 minutes at a time, backs off a step when it runs too hot, draws too much, errs or the supply sags, and (on `max`) climbs again with room to spare. The lock survives a reboot.
+
+```json
+{
+  "mode": "max",
+  "phase": "watching",
+  "point": { "frequency": 700, "coreVoltage": 1170 },
+  "chipTrims": [10, 10, 0, -20],
+  "locked": { "frequency": 700, "coreVoltage": 1170 },
+  "last": "thermal",
+  "progress": 0.42,
+  "window": {
+    "hashRate": 5662.0,
+    "errorPct": 0.4,
+    "worstChipErrorPct": 1.1,
+    "efficiency": 0.991,
+    "jPerTh": 16.45,
+    "power": 93.2,
+    "maxPower": 93.6,
+    "maxAsicTemp": 63.3,
+    "maxVrTemp": 50.1,
+    "fanAvg": 92.5,
+    "chips": [
+      { "hashRate": 1440.1, "errorPct": 0.1, "efficiency": 0.996 }
+    ]
+  }
+}
+```
+
+- `phase`: `fixed` (`default`), `climbing`, `trimming voltage`, `tuning chips`, `watching`.
+- `point`: the frequency and voltage it runs or is moving to; `locked`: the point it settled on (null before the first lock).
+- `last`: what ended the last climb or caused the last back-off (`thermal`, `power`, `errors`, `max clock`, `efficiency peak`, `chip errors`, `slow chip`), or null.
+- `window`: the last stable measurement; `efficiency` is the hashrate over what the clocks should give, per chip as well.
 
 ### Alerts (Webhook)
 

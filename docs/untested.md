@@ -56,6 +56,24 @@ and a comparison with the C firmware (the init log, `/api/system/info`):
   trips the overheat shutdown. Needs a NerdAxe (or Gamma/Gaia before the
   chain is initialized) started below 0 °C.
 
+## Tuning and per-chip clocks
+
+- **Per-chip clocks on other chips than the BM1370.** Tested on a
+  NerdQAxe++ rev6: PLL0 read back from each chip after a trim showed the
+  trimmed chip alone at its clock. Not run on a BM1366, BM1368 or BM1373
+  (the Nexus S1 and Q1373 address their chips 16 apart).
+- **The tuner's Eco and Default modes, and Max to its end.** Max ran on a
+  NerdQAxe++ rev6 through a climb and into the voltage trim; the per-chip
+  rounds, the watch, a back-off on a warm day and a resume after a reboot
+  are covered by host tests only. Eco and Default have not run on hardware.
+- **The tuner on the Nexus S1**, and on boards without a VR temperature
+  sensor (it reads 0 °C there and is treated as no limit).
+
+## Boards (this branch)
+
+- **BitLuck Nexus S1** runs on WiFi; its Ethernet port is not supported
+  (the HAT's chip select is GPIO21, the regulator enable on this board).
+
 ## Found blocks and solo mining
 
 - **A real mainnet block.** Solo mining (GBT) took the same path with a
