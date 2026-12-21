@@ -112,27 +112,6 @@ unsafe extern "C" fn psram_free(p: *mut c_void) {
     sys::heap_caps_free(p)
 }
 
-/// The board the firmware is built for (`BOARD`, build.rs).
-fn board_id() -> Option<crate::board::profile::BoardId> {
-    use crate::board::profile::BoardId::*;
-    Some(match crate::config::sdkconfig::BOARD {
-        "NERDAXE" => NerdAxe,
-        "NERDAXEGAMMA" => NerdAxeGamma,
-        "NERDAXEGAIA" => NerdAxeGaia,
-        "NERDQAXEPLUS" => NerdQAxePlus,
-        "NERDOCTAXEPLUS" => NerdOctaxePlus,
-        "NERDQAXEPLUS2" => NerdQAxePlus2,
-        "NERDQX" => NerdQX,
-        "NERDHAXEGAMMA" => NerdHaxeGamma,
-        "NERDEKO" => NerdEko,
-        "NERDOCTAXEGAMMA" => NerdOctaxeGamma,
-        "Q1370" => Q1370,
-        "Q1373" => Q1373,
-        "NEXUSS1" => NexusS1,
-        _ => return None,
-    })
-}
-
 /// A profile string of the board info.
 fn info_text(p: &'static CStr) -> std::borrow::Cow<'static, str> {
     p.to_string_lossy()
@@ -217,7 +196,7 @@ impl Hooks for Firmware {
     }
 
     fn board_create(&mut self) {
-        let id = board_id();
+        let id = crate::board::profile::BoardId::built();
         if !id.is_some_and(|id| crate::board::api::board_create(id as c_int)) {
             log!(
                 Error,

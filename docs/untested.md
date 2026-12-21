@@ -77,6 +77,10 @@ and a comparison with the C firmware (the init log, `/api/system/info`):
 
 ## Boards (this branch)
 
+- **Board facts instead of board names** (platform, chip type, sensor
+  offset, fan PID flags, log tags in `BoardId::facts()`): booted and mined
+  on a NerdQAxe++ rev7. For the other twelve boards a host test checks that
+  the facts give what the old board-name checks gave; none of them was run.
 - **BitLuck Nexus S1** runs on WiFi; its Ethernet port is not supported
   (the HAT's chip select is GPIO21, the regulator enable on this board).
 

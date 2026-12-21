@@ -41,10 +41,9 @@ impl Store for Config {
     }
 }
 
-/// Whether the board takes `fanPidUseMax` (the NerdAxe and NerdAxeGamma
-/// builds).
+/// Whether the board takes `fanPidUseMax` (the NerdAxe and NerdAxeGamma).
 pub fn pid_use_max_board() -> bool {
-    matches!(crate::config::sdkconfig::BOARD, "NERDAXE" | "NERDAXEGAMMA")
+    crate::board::profile::BoardId::built().is_some_and(|b| b.facts().pid_use_max_setting)
 }
 
 /// Applies one write; `pid_use_max`: the board takes `fanPidUseMax`.

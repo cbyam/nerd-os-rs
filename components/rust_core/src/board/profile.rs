@@ -129,6 +129,173 @@ impl BoardId {
     }
 }
 
+/// The base design a board is built on: how its regulator, LDOs and chip
+/// reset are switched, its fan controller, its HAT header and CAN options.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Platform {
+    /// the NerdQAxe+ layout: GPIO power and reset pins, an EMC2302, the
+    /// HAT header and the CAN extension
+    NerdQAxe,
+    /// the NerdQAxe+ layout with the Nexus S1's own power pins, its W5500
+    /// on board and no CAN extension (GPIO21 is its regulator enable)
+    Nexus,
+    /// the one-chip NerdAxe boards: their own power pins, an EMC2101, the
+    /// TPS546 or the DS4432U, no HAT and no CAN
+    Axe,
+    /// Q1370/Q1373: power and reset on an FXL6408 expander, CAN on board
+    Q1370,
+}
+
+/// What a board is, apart from what is detected at boot: the facts the
+/// code branches on instead of board names.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Facts {
+    pub platform: Platform,
+    /// the `asic_chip_t` of its chain: 0 BM1366, 1 BM1368, 2 BM1370,
+    /// 3 BM1373
+    pub asic_chip: c_int,
+    /// added to the board's temperature sensors to estimate the chips'
+    /// temperature (the chips are hotter); None: the sensors as read
+    pub sensor_chip_offset_c: Option<f32>,
+    /// the fan PID follows the hotter of the board sensors and the chips
+    /// (the chips' own sensors are too slow for it)
+    pub pid_max_of_sensors: bool,
+    /// the user chooses whether the fan PID follows the hotter sensor
+    /// (`fanPidUseMax`)
+    pub pid_use_max_setting: bool,
+    /// the log tag of its family and of its own steps
+    pub log_tag: &'static CStr,
+    pub own_log_tag: &'static CStr,
+}
+
+impl BoardId {
+    /// Every board, in id order.
+    pub const ALL: [BoardId; 13] = {
+        use BoardId::*;
+        [
+            NerdAxe,
+            NerdAxeGamma,
+            NerdAxeGaia,
+            NerdQAxePlus,
+            NerdOctaxePlus,
+            NerdQAxePlus2,
+            NerdQX,
+            NerdHaxeGamma,
+            NerdEko,
+            NerdOctaxeGamma,
+            Q1370,
+            Q1373,
+            NexusS1,
+        ]
+    };
+
+    /// The board of a `BOARD` build name.
+    pub fn from_build_name(name: &str) -> Option<BoardId> {
+        use BoardId::*;
+        Some(match name {
+            "NERDAXE" => NerdAxe,
+            "NERDAXEGAMMA" => NerdAxeGamma,
+            "NERDAXEGAIA" => NerdAxeGaia,
+            "NERDQAXEPLUS" => NerdQAxePlus,
+            "NERDOCTAXEPLUS" => NerdOctaxePlus,
+            "NERDQAXEPLUS2" => NerdQAxePlus2,
+            "NERDQX" => NerdQX,
+            "NERDHAXEGAMMA" => NerdHaxeGamma,
+            "NERDEKO" => NerdEko,
+            "NERDOCTAXEGAMMA" => NerdOctaxeGamma,
+            "Q1370" => Q1370,
+            "Q1373" => Q1373,
+            "NEXUSS1" => NexusS1,
+            _ => return None,
+        })
+    }
+
+    /// The board the firmware is built for (`BOARD`, build.rs); None in
+    /// host builds.
+    pub fn built() -> Option<BoardId> {
+        Self::from_build_name(crate::config::sdkconfig::BOARD)
+    }
+
+    pub const fn facts(self) -> Facts {
+        use BoardId::*;
+        use Platform::*;
+        const QAXE: Facts = Facts {
+            platform: NerdQAxe,
+            asic_chip: 2,
+            sensor_chip_offset_c: None,
+            pid_max_of_sensors: false,
+            pid_use_max_setting: false,
+            log_tag: c"nerdqaxe+",
+            own_log_tag: c"nerdqaxe+",
+        };
+        // the NerdQAxe++ and its derivatives: BM1370, the chips 10 °C
+        // above the board sensors
+        const PLUS2: Facts = Facts {
+            sensor_chip_offset_c: Some(10.0),
+            ..QAXE
+        };
+        const AXE: Facts = Facts {
+            platform: Axe,
+            log_tag: c"nerdaxe",
+            own_log_tag: c"nerdaxe",
+            ..QAXE
+        };
+        const Q: Facts = Facts {
+            platform: Platform::Q1370,
+            sensor_chip_offset_c: Some(3.0),
+            log_tag: c"q1370",
+            own_log_tag: c"q1370",
+            ..QAXE
+        };
+        match self {
+            NerdAxe => Facts {
+                asic_chip: 0,
+                pid_use_max_setting: true,
+                ..AXE
+            },
+            NerdAxeGamma => Facts {
+                pid_use_max_setting: true,
+                log_tag: c"nerdaxeGamma",
+                own_log_tag: c"nerdaxeGamma",
+                ..AXE
+            },
+            NerdAxeGaia => Facts {
+                asic_chip: 3,
+                log_tag: c"nerdaxeGaia",
+                own_log_tag: c"nerdaxeGaia",
+                ..AXE
+            },
+            NerdQAxePlus => Facts {
+                asic_chip: 1,
+                pid_max_of_sensors: true,
+                ..QAXE
+            },
+            NerdOctaxePlus => Facts {
+                asic_chip: 1,
+                ..QAXE
+            },
+            NerdQAxePlus2 | NerdHaxeGamma | NerdEko => PLUS2,
+            NerdQX => Facts {
+                own_log_tag: c"NerdQX",
+                ..PLUS2
+            },
+            NerdOctaxeGamma => Facts {
+                own_log_tag: c"nerdoctaxegamma",
+                ..PLUS2
+            },
+            BoardId::Q1370 => Q,
+            Q1373 => Facts { asic_chip: 3, ..Q },
+            NexusS1 => Facts {
+                platform: Nexus,
+                asic_chip: 3,
+                log_tag: c"nexus",
+                own_log_tag: c"nexus",
+                ..QAXE
+            },
+        }
+    }
+}
+
 /// The detected hardware options.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]

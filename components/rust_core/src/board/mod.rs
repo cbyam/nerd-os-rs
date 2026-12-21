@@ -27,7 +27,7 @@ use std::time::Instant;
 
 use crate::board::board_core::Limits;
 use crate::board::power::{Params, Variant};
-use crate::board::profile::{BoardId, Detect, Pid, Profile};
+use crate::board::profile::{BoardId, Detect, Pid, Platform, Profile};
 use crate::config;
 use crate::drivers::fxl6408::Fxl6408;
 use crate::drivers::i2c::Master;
@@ -341,40 +341,17 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The log tag of the class whose method ran (the family's base class; the
 /// board-specific steps log with their own tag).
 fn tag(id: BoardId) -> &'static CStr {
-    match id {
-        Q1370 | Q1373 => c"q1370",
-        NexusS1 => c"nexus",
-        NerdAxe => c"nerdaxe",
-        NerdAxeGamma => c"nerdaxeGamma",
-        NerdAxeGaia => c"nerdaxeGaia",
-        _ => c"nerdqaxe+",
-    }
+    id.facts().log_tag
 }
 
 /// The tag of the board's own class (its overrides).
 fn own_tag(id: BoardId) -> &'static CStr {
-    match id {
-        NerdQX => c"NerdQX",
-        NerdOctaxeGamma => c"nerdoctaxegamma",
-        _ => tag(id),
-    }
+    id.facts().own_log_tag
 }
 
-fn is_axe(id: BoardId) -> bool {
-    matches!(id, NerdAxe | NerdAxeGamma | NerdAxeGaia)
-}
-
-fn is_q1370(id: BoardId) -> bool {
-    matches!(id, Q1370 | Q1373)
-}
-
-/// The NerdQAxe++ and its derivatives (BM1370, chip temperature estimate,
-/// rev7 probe).
-fn is_plus2_family(id: BoardId) -> bool {
-    matches!(
-        id,
-        NerdQAxePlus2 | NerdQX | NerdEko | NerdHaxeGamma | NerdOctaxeGamma
-    )
+/// The base design the board is built on.
+fn platform(id: BoardId) -> Platform {
+    id.facts().platform
 }
 
 /// The default fan mode of channel 0 (`CONFIG_AUTO_FAN_SPEED_VALUE`).
@@ -516,23 +493,28 @@ struct PowerHw<'a> {
 
 impl power::Hw for PowerHw<'_> {
     fn vreg(&mut self, on: bool) {
-        match self.id {
-            id if is_axe(id) => gpio_set(AXE_PWR_EN, !on),
-            id if is_q1370(id) => {
+        match platform(self.id) {
+            Platform::Axe => gpio_set(AXE_PWR_EN, !on),
+            Platform::Q1370 => {
                 self.hw.io.write(&mut Master, EXP_VREG, on);
             }
-            NexusS1 => gpio_set(NEXUS_VREG_EN, on),
-            _ => gpio_set(QAXE_VREG_EN, on),
+            Platform::Nexus => gpio_set(NEXUS_VREG_EN, on),
+            Platform::NerdQAxe => gpio_set(QAXE_VREG_EN, on),
         }
     }
     fn ldo(&mut self, on: bool) {
-        match self.id {
-            NerdAxe | NerdAxeGamma => {}
-            NerdAxeGaia => gaia_ldo(on),
-            id if is_q1370(id) => {
+        let id = self.id;
+        match platform(id) {
+            // of the NerdAxe boards only the Gaia switches an LDO
+            Platform::Axe => {
+                if id == NerdAxeGaia {
+                    gaia_ldo(on)
+                }
+            }
+            Platform::Q1370 => {
                 self.hw.io.write(&mut Master, EXP_LDO, on);
             }
-            id => {
+            pf @ (Platform::Nexus | Platform::NerdQAxe) => {
                 log!(
                     Info,
                     tag(id),
@@ -540,7 +522,7 @@ impl power::Hw for PowerHw<'_> {
                     if on { "Enabled LDOs" } else { "Disable LDOs" }
                 );
                 gpio_set(
-                    if id == NexusS1 {
+                    if pf == Platform::Nexus {
                         NEXUS_LDO_EN
                     } else {
                         QAXE_LDO_EN
@@ -551,14 +533,13 @@ impl power::Hw for PowerHw<'_> {
         }
     }
     fn asic_reset(&mut self, released: bool) {
-        if is_q1370(self.id) {
-            self.hw.io.write(&mut Master, EXP_ASIC_RESET, released);
-        } else if is_axe(self.id) {
-            gpio_set(AXE_ASIC_RST, released);
-        } else if self.id == NexusS1 {
-            gpio_set(NEXUS_ASIC_RST, released);
-        } else {
-            gpio_set(QAXE_ASIC_RST, released);
+        match platform(self.id) {
+            Platform::Q1370 => {
+                self.hw.io.write(&mut Master, EXP_ASIC_RESET, released);
+            }
+            Platform::Axe => gpio_set(AXE_ASIC_RST, released),
+            Platform::Nexus => gpio_set(NEXUS_ASIC_RST, released),
+            Platform::NerdQAxe => gpio_set(QAXE_ASIC_RST, released),
         }
     }
     fn delay_ms(&mut self, ms: u32) {
@@ -587,7 +568,7 @@ impl power::Hw for PowerHw<'_> {
         }
     }
     fn dac_set(&mut self, code: u8) {
-        if is_axe(self.id) {
+        if platform(self.id) == Platform::Axe {
             crate::drivers::ds4432u::set_code(&mut crate::drivers::i2c::Master, 0, code);
         }
     }
@@ -685,7 +666,7 @@ impl Board {
         }
         let p = profile::profile(id, &detect);
 
-        if !is_axe(id) {
+        if platform(id) != Platform::Axe {
             let chip = match id {
                 NerdEko => Chip::Tps53667 {
                     no_phase_shedding: false,
@@ -779,7 +760,7 @@ impl Board {
         let t = tag(id);
         board_core::CHIP_TEMPS.init(asic_count);
 
-        if is_axe(id) {
+        if platform(id) == Platform::Axe {
             return self.init_axe(id, fan_invert, fan_perc);
         }
 
@@ -792,7 +773,7 @@ impl Board {
         self.state().num_temp_sensors = n;
         log!(Info, t, "found {n} ASIC temp measuring sensors");
 
-        if is_q1370(id) {
+        if platform(id) == Platform::Q1370 {
             if !self.init_q1370(fan_invert, fan_perc) {
                 return false;
             }
@@ -805,7 +786,7 @@ impl Board {
             return true;
         }
 
-        if id == NexusS1 {
+        if platform(id) == Platform::Nexus {
             // off first, like the stock firmware: a floating enable is the
             // risk. No CAN extension (GPIO21 is the regulator enable) and no
             // NerdQAxe++ rev7 probe.
@@ -1021,7 +1002,7 @@ impl Board {
             (s.id, params)
         };
         let mut hw = self.hw();
-        if is_axe(id) && !hw.vr_ok {
+        if platform(id) == Platform::Axe && !hw.vr_ok {
             log!(
                 Error,
                 tag(id),
@@ -1103,7 +1084,7 @@ impl Board {
             s.chips_detected = 0;
             s.id
         };
-        if is_axe(id) && axe_tps().initialized() {
+        if platform(id) == Platform::Axe && axe_tps().initialized() {
             axe_tps().clear_faults(&mut SmBus);
         }
         self.with_asic((), |a| a.driver().reset());
@@ -1158,7 +1139,7 @@ impl Board {
     }
 
     pub fn set_fan_speed_ch(&self, ch: c_int, perc: f32) {
-        if is_axe(self.id()) {
+        if platform(self.id()) == Platform::Axe {
             if ch == 0 {
                 crate::drivers::emc2101::set_speed(&mut crate::drivers::i2c::Master, perc);
             }
@@ -1174,7 +1155,7 @@ impl Board {
     }
 
     pub fn fan_rpm(&self, ch: c_int) -> u16 {
-        if is_axe(self.id()) {
+        if platform(self.id()) == Platform::Axe {
             crate::drivers::emc2101::speed(&mut crate::drivers::i2c::Master)
         } else {
             crate::drivers::emc2302::speed(&mut crate::drivers::i2c::Master, ch).unwrap_or(0)
@@ -1182,7 +1163,7 @@ impl Board {
     }
 
     pub fn set_fan_polarity(&self, invert: bool) {
-        if is_axe(self.id()) {
+        if platform(self.id()) == Platform::Axe {
             crate::drivers::emc2101::set_polarity(&mut crate::drivers::i2c::Master, invert);
         } else {
             crate::drivers::emc2302::set_polarity(&mut crate::drivers::i2c::Master, invert);
@@ -1229,11 +1210,7 @@ impl Board {
                 // the sensor at index 1 is the VR's
                 let t = crate::drivers::tmp1075::read_temperature(index + (index != 0) as c_int);
                 // the chips are hotter than the board sensors
-                let offset = if is_q1370(id) {
-                    3.0
-                } else if is_plus2_family(id) {
-                    10.0
-                } else {
+                let Some(offset) = id.facts().sensor_chip_offset_c else {
                     return t;
                 };
                 if t == 0.0 {
@@ -1465,7 +1442,13 @@ impl Board {
             NerdAxeGaia => Some(GAIA_ETH),
             // Nexus S1: its W5500 is on board (SPI 11/13/12, CS 10), not on
             // the HAT pins, whose chip select GPIO21 is its regulator enable
-            NerdAxe | NerdAxeGamma | Q1370 | Q1373 | NexusS1 => None,
+            _ if matches!(
+                platform(id),
+                Platform::Axe | Platform::Q1370 | Platform::Nexus
+            ) =>
+            {
+                None
+            }
             // the CAN HAT uses GPIO16/21; the temperature muxes' select
             // lines are GPIO2/12 (SCLK/MOSI)
             _ if hw.has_can_ext => None,
@@ -1478,7 +1461,7 @@ impl Board {
     /// `detectEthernet()`: probes the HAT once everything sharing its pins
     /// is known.
     pub fn detect_ethernet(&self) {
-        if is_axe(self.id()) {
+        if platform(self.id()) == Platform::Axe {
             return;
         }
         let pins = self.eth_pins();
@@ -1487,21 +1470,20 @@ impl Board {
     }
 
     pub fn has_can_extension(&self) -> bool {
-        match self.id() {
-            Q1370 | Q1373 => true,
-            NexusS1 => false,
-            id if is_axe(id) => false,
-            _ => self.hw().has_can_ext,
+        match platform(self.id()) {
+            Platform::Q1370 => true,
+            Platform::Nexus | Platform::Axe => false,
+            Platform::NerdQAxe => self.hw().has_can_ext,
         }
     }
 
     pub fn is_can_slave(&self) -> bool {
         let id = self.id();
-        if is_axe(id) {
+        if platform(id) == Platform::Axe {
             return false;
         }
         let hw = self.hw();
-        let ext = !is_q1370(id);
+        let ext = platform(id) != Platform::Q1370;
         if ext && !hw.has_can_ext {
             return false;
         }
@@ -1542,11 +1524,10 @@ impl Board {
 
     /// The CAN transceiver pins (TX, RX); -1 without.
     pub fn can_pins(&self) -> (c_int, c_int) {
-        match self.id() {
-            Q1370 | Q1373 => (1, 10),
-            NexusS1 => (-1, -1),
-            id if is_axe(id) => (-1, -1),
-            _ => (21, 16),
+        match platform(self.id()) {
+            Platform::Q1370 => (1, 10),
+            Platform::Nexus | Platform::Axe => (-1, -1),
+            Platform::NerdQAxe => (21, 16),
         }
     }
 }
@@ -1651,12 +1632,7 @@ pub mod api {
 
     /// The board's `asic_chip_t`.
     pub fn board_asic_chip() -> c_int {
-        match b().id() {
-            NerdAxe => 0,
-            NerdQAxePlus | NerdOctaxePlus => 1,
-            NerdAxeGaia | Q1373 | NexusS1 => 3,
-            _ => 2,
-        }
+        b().id().facts().asic_chip
     }
 
     pub fn board_init() -> bool {
@@ -1861,7 +1837,7 @@ pub mod api {
     }
 
     pub fn board_is_axe() -> bool {
-        is_axe(b().id())
+        platform(b().id()) == Platform::Axe
     }
 }
 
@@ -1931,7 +1907,8 @@ mod tests {
         assert!(!b.has_ethernet());
         assert!(!b.has_can_extension());
         assert_eq!(b.can_pins(), (-1, -1));
-        assert!(!is_q1370(NexusS1) && !is_axe(NexusS1) && !is_plus2_family(NexusS1));
+        assert_eq!(platform(NexusS1), Platform::Nexus);
+        assert_eq!(NexusS1.facts().sensor_chip_offset_c, None);
         {
             let hw = b.hw();
             assert_eq!(b.state().variant(&hw), Variant::Classic);
@@ -1955,9 +1932,95 @@ mod tests {
         assert_eq!(s.p.eco_frequency, 0);
     }
 
+    /// The facts give what the board-name checks they replaced gave, for
+    /// every board.
     #[test]
-    fn plus2_family_estimates_chip_temps() {
-        assert!(is_plus2_family(NerdQX) && is_plus2_family(NerdOctaxeGamma));
-        assert!(!is_plus2_family(NerdOctaxePlus) && !is_plus2_family(Q1370));
+    fn facts_match_the_board_name_checks() {
+        for id in BoardId::ALL {
+            let f = id.facts();
+            let was_axe = matches!(id, NerdAxe | NerdAxeGamma | NerdAxeGaia);
+            let was_q1370 = matches!(id, Q1370 | Q1373);
+            let was_plus2 = matches!(
+                id,
+                NerdQAxePlus2 | NerdQX | NerdEko | NerdHaxeGamma | NerdOctaxeGamma
+            );
+            assert_eq!(f.platform == Platform::Axe, was_axe, "{id:?}");
+            assert_eq!(f.platform == Platform::Q1370, was_q1370, "{id:?}");
+            assert_eq!(f.platform == Platform::Nexus, id == NexusS1, "{id:?}");
+            let offset = if was_q1370 {
+                Some(3.0)
+            } else if was_plus2 {
+                Some(10.0)
+            } else {
+                None
+            };
+            assert_eq!(f.sensor_chip_offset_c, offset, "{id:?}");
+            let chip = match id {
+                NerdAxe => 0,
+                NerdQAxePlus | NerdOctaxePlus => 1,
+                NerdAxeGaia | Q1373 | NexusS1 => 3,
+                _ => 2,
+            };
+            assert_eq!(f.asic_chip, chip, "{id:?}");
+            let log_tag = match id {
+                Q1370 | Q1373 => c"q1370",
+                NexusS1 => c"nexus",
+                NerdAxe => c"nerdaxe",
+                NerdAxeGamma => c"nerdaxeGamma",
+                NerdAxeGaia => c"nerdaxeGaia",
+                _ => c"nerdqaxe+",
+            };
+            assert_eq!(f.log_tag, log_tag, "{id:?}");
+            let own = match id {
+                NerdQX => c"NerdQX",
+                NerdOctaxeGamma => c"nerdoctaxegamma",
+                _ => log_tag,
+            };
+            assert_eq!(f.own_log_tag, own, "{id:?}");
+            // power/mgmt.rs and settings_apply.rs checked the build name
+            assert_eq!(f.pid_max_of_sensors, id == NerdQAxePlus, "{id:?}");
+            assert_eq!(
+                f.pid_use_max_setting,
+                matches!(id, NerdAxe | NerdAxeGamma),
+                "{id:?}"
+            );
+        }
+    }
+
+    /// The chip type agrees with the profile's ASIC model.
+    #[test]
+    fn asic_chip_matches_the_profile() {
+        for id in BoardId::ALL {
+            for detect in [
+                Detect::default(),
+                Detect {
+                    tps53667: true,
+                    six_phase: true,
+                },
+            ] {
+                let model = profile::profile(id, &detect).asic_model;
+                let chip =
+                    [c"BM1366", c"BM1368", c"BM1370", c"BM1373"][id.facts().asic_chip as usize];
+                assert_eq!(model, chip, "{id:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn build_names() {
+        for (i, id) in BoardId::ALL.into_iter().enumerate() {
+            assert_eq!(BoardId::from_int(i as c_int), Some(id));
+        }
+        for (name, id) in [
+            ("NERDQAXEPLUS2", NerdQAxePlus2),
+            ("Q1373", Q1373),
+            ("NEXUSS1", NexusS1),
+            ("NERDAXE", NerdAxe),
+        ] {
+            assert_eq!(BoardId::from_build_name(name), Some(id));
+        }
+        assert_eq!(BoardId::from_build_name(""), None);
+        // host builds have no board
+        assert_eq!(BoardId::built(), None);
     }
 }

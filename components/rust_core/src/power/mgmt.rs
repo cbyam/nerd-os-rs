@@ -399,7 +399,8 @@ pub fn run() -> ! {
     let _ = FANS.set(FanController::new(n, POLL_MS as c_int, cfg, max).with_stall_check());
     // NQ+: the chips' internal temperature sensors are too slow for the PID,
     // the max of the board's sensors and the chips is used
-    let use_max_temp = sdkconfig::BOARD == "NERDQAXEPLUS";
+    let use_max_temp =
+        crate::board::profile::BoardId::built().is_some_and(|b| b.facts().pid_max_of_sensors);
     let task = TASK.get_or_init(|| PowerTask::new(use_max_temp));
     task.run(&mut Board)
 }
