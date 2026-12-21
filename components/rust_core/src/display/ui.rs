@@ -130,6 +130,9 @@ extern "C" {
 /// The donation address of the generic splash screen (`CONFIG_DONATE_ADDR`).
 const DONATE_ADDR: &CStr = c"bc1q7n70rumyv6lvu8avpml0c3uggvssfu52egum3q";
 
+/// The Generic theme's tint over every image: white at 100 of 255.
+const GENERIC_TINT: (u32, u8) = (0xffffff, 100);
+
 /// The background images of a board.
 struct Theme {
     init: &'static Image,
@@ -335,26 +338,37 @@ const UNIT_PATCH: (i16, i16, i16, i16) = (111, 148, 33, 16);
 const UNIT_PATCH_SETTINGS_W: i16 = 31;
 const UNIT_PANEL_PX: (usize, usize) = (100, 155);
 
-/// The color of pixel `at` of a theme image.
-fn image_color(img: &'static Image, at: (usize, usize)) -> Option<raw::lv_color_t> {
+/// The color of pixel `at` of a theme image, with `tint` (0xRRGGBB,
+/// opacity) laid over it as LVGL recolors an image.
+fn image_color(
+    img: &'static Image,
+    at: (usize, usize),
+    tint: Option<(u32, u8)>,
+) -> Option<raw::lv_color_t> {
     let (w, h) = (img.header.w() as usize, img.header.h() as usize);
     if img.data.is_null() {
         return None;
     }
     // SAFETY: static image data of `data_size` bytes
     let data = unsafe { core::slice::from_raw_parts(img.data, img.data_size as usize) };
-    let b = text::image_pixel(data, w, h, at.0, at.1)?;
+    // the bytes as LVGL keeps them (CONFIG_LV_COLOR_16_SWAP): high first
+    let mut c = u16::from_be_bytes(text::image_pixel(data, w, h, at.0, at.1)?);
+    if let Some((rgb, opa)) = tint {
+        c = text::tint565(c, rgb, opa);
+    }
     Some(raw::lv_color_t {
-        full: u16::from_le_bytes(b),
+        full: c.swap_bytes(),
     })
 }
 
 /// The hashrate unit as a label: the "GH/s" printed in `img` is covered
 /// with the panel's color, so the unit can follow the value (TH/s from
 /// 1000 GH/s). None if the panel color cannot be read: the printed unit
-/// stays and the value is shown in GH/s.
-fn unit_label(l: &Lvgl, s: &Obj, img: &'static Image, ink: u32, w: i16) -> Option<Obj> {
-    let bg = image_color(img, UNIT_PANEL_PX)?;
+/// stays and the value is shown in GH/s. The patch is no image, so the
+/// Generic theme's tint is put on its color here, or it stays darker than
+/// the tinted panel around it.
+fn unit_label(l: &Lvgl, s: &Obj, t: &Theme, img: &'static Image, ink: u32, w: i16) -> Option<Obj> {
+    let bg = image_color(img, UNIT_PANEL_PX, t.generic.then_some(GENERIC_TINT))?;
     let (x, y, _, h) = UNIT_PATCH;
     let patch = s.container(l);
     patch
@@ -745,7 +759,7 @@ fn mining_screen(l: &Lvgl, t: &Theme) -> (Obj, Mining) {
         talign: lv::TEXT_RIGHT,
         font: dn28,
     });
-    let hashrate_unit = unit_label(l, &s, t.mining, 0x000000, UNIT_PATCH.2);
+    let hashrate_unit = unit_label(l, &s, t, t.mining, 0x000000, UNIT_PATCH.2);
     let rpm = lb(L {
         x: 20,
         y: -9,
@@ -878,7 +892,7 @@ fn settings_screen(l: &Lvgl, t: &Theme) -> (Obj, Settings) {
         talign: lv::TEXT_RIGHT,
         font: dn28,
     });
-    let hashrate_unit = unit_label(l, &s, t.settings, 0x202020, UNIT_PATCH_SETTINGS_W);
+    let hashrate_unit = unit_label(l, &s, t, t.settings, 0x202020, UNIT_PATCH_SETTINGS_W);
     let shares = lb(L {
         x: -23,
         y: 58,
@@ -1399,7 +1413,7 @@ impl Ui {
         // SAFETY: lock held; a live screen
         unsafe { raw::lv_disp_load_scr(ui.splash1.as_ref().expect("new").as_ptr()) };
         if ui.theme.generic {
-            let tint = color(0xffffff);
+            let tint = color(GENERIC_TINT.0);
             for s in [
                 ui.splash1.as_ref(),
                 ui.splash2.as_ref(),
@@ -1412,7 +1426,7 @@ impl Ui {
             .into_iter()
             .flatten()
             {
-                s.tint_images(l, tint, 100);
+                s.tint_images(l, tint, GENERIC_TINT.1);
             }
         }
         ui

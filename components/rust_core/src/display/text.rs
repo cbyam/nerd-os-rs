@@ -51,6 +51,21 @@ pub fn image_pixel(data: &[u8], w: usize, h: usize, x: usize, y: usize) -> Optio
     Some([*data.get(i)?, *data.get(i + 1)?])
 }
 
+/// An RGB565 color with `tint` (0xRRGGBB) laid over it at `opa` of 255, as
+/// LVGL 8 recolors an image (`lv_color_mix()` at 16 bits: per channel, then
+/// rounded with `LV_UDIV255`).
+pub fn tint565(c: u16, tint: u32, opa: u8) -> u16 {
+    let t = ((tint >> 19) & 0x1f, (tint >> 10) & 0x3f, (tint >> 3) & 0x1f);
+    let c = (
+        u32::from(c >> 11),
+        u32::from((c >> 5) & 0x3f),
+        u32::from(c & 0x1f),
+    );
+    let (m, n) = (u32::from(opa), 255 - u32::from(opa));
+    let mix = |a: u32, b: u32| ((a * m + b * n + 128) * 0x8081) >> 23;
+    ((mix(t.0, c.0) << 11) | (mix(t.1, c.1) << 5) | mix(t.2, c.2)) as u16
+}
+
 /// J/TH from watts and GH/s ("n/a" without hashrate).
 pub fn efficiency(power: f32, ghs: f32) -> String {
     let th = ghs / 1000.0;
@@ -97,6 +112,18 @@ pub fn degrees(t: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tints_like_lvgl() {
+        // the Generic theme's white at 100: the Raw Images' light gray
+        // (27, 55, 27) goes to (29, 58, 29)
+        let gray = (27 << 11) | (55 << 5) | 27;
+        assert_eq!(tint565(gray, 0xffffff, 100), (29 << 11) | (58 << 5) | 29);
+        // no opacity leaves it, full opacity is the tint
+        assert_eq!(tint565(gray, 0xffffff, 0), gray);
+        assert_eq!(tint565(gray, 0x000000, 255), 0);
+        assert_eq!(tint565(0, 0xffffff, 255), 0xffff);
+    }
 
     #[test]
     fn image_pixels() {
