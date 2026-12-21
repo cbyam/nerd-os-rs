@@ -192,7 +192,7 @@ fn eth_probe(p: &EthPins) -> bool {
 }
 
 /// How a TMP451's multiplexer is switched.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Select {
     /// two GPIOs (A0, A1)
     Gpio(c_int, c_int),
@@ -2004,6 +2004,100 @@ mod tests {
                 assert_eq!(model, chip, "{id:?}");
             }
         }
+    }
+
+    /// What each board's construction and its init (on the host, where
+    /// every I2C access fails) leave behind: recorded before the board code
+    /// moved into one file per board, so the move changes none of it.
+    fn snapshot(id: BoardId) -> String {
+        let b = board(id);
+        let mut out = format!("{id:?} {:?}\n", id.facts());
+        let hw_text = |b: &Board| {
+            let hw = b.hw();
+            let buck = match &hw.buck {
+                Buck::Tps536x7(d) => format!("Tps536x7 {:?}", d.chip()),
+                Buck::Rev7(_) => "Rev7".to_string(),
+                Buck::Axe => "Axe".to_string(),
+            };
+            let mux: Vec<String> = hw
+                .mux
+                .iter()
+                .map(|m| format!("{:#x} {:?} cal {:?}", m.dev.addr(), m.select, m.dev.cal()))
+                .collect();
+            format!(
+                "  buck {buck} variant {:?}\n  mux {mux:?} has_mux {:?}\n  has_eth {} tps53667 {} has_can_ext {} hat {} vr_ok {}\n",
+                b.state().variant(&hw),
+                hw.has_mux,
+                hw.has_eth,
+                hw.tps53667,
+                hw.has_can_ext,
+                hw.hat_detected,
+                hw.vr_ok
+            )
+        };
+        out += "new:\n";
+        out += &hw_text(&b);
+        out += &format!(
+            "  eth_pins {:?} has_ethernet {} can_ext {} can_pins {:?}\n",
+            b.eth_pins(),
+            b.has_ethernet(),
+            b.has_can_extension(),
+            b.can_pins()
+        );
+        let ok = b.init();
+        out += &format!("init: {ok}\n");
+        out += &hw_text(&b);
+        {
+            let s = b.state();
+            out += &format!(
+                "  num_temp_sensors {} abs_max {} MHz {} mV version {} asic_voltage {}\n",
+                s.num_temp_sensors,
+                s.p.abs_max_frequency,
+                s.p.abs_max_voltage_mv,
+                s.p.version,
+                s.asic_voltage_mv
+            );
+        }
+        out += &format!(
+            "  eth_pins {:?} has_ethernet {} can_ext {} can_pins {:?} can_slave {}\n",
+            b.eth_pins(),
+            b.has_ethernet(),
+            b.has_can_extension(),
+            b.can_pins(),
+            b.is_can_slave()
+        );
+        let power: Vec<f32> = (0..7).map(|w| b.power(w)).collect();
+        let temps: Vec<f32> = (0..3).map(|i| b.temperature(i)).collect();
+        out += &format!(
+            "  power {power:?} temps {temps:?} vr {} {}\n",
+            b.vr_temp(),
+            b.vr_temp_internal()
+        );
+        out
+    }
+
+    #[test]
+    fn board_snapshot() {
+        let mut got: String = BoardId::ALL.into_iter().map(snapshot).collect();
+        // again with an I2C driver that installs (its transactions still
+        // fail): init() runs on past the bus
+        crate::idf::i2c::TEST_INSTALLED.with(|t| t.set(true));
+        got += "=== with the I2C driver installed\n";
+        got += &BoardId::ALL.into_iter().map(snapshot).collect::<String>();
+        crate::idf::i2c::TEST_INSTALLED.with(|t| t.set(false));
+        let want = include_str!("snapshot.txt");
+        if std::env::var_os("BOARD_SNAPSHOT_BLESS").is_some() {
+            std::fs::write(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/src/board/snapshot.txt"),
+                &got,
+            )
+            .unwrap();
+            return;
+        }
+        for (i, (g, w)) in got.lines().zip(want.lines()).enumerate() {
+            assert_eq!(g, w, "line {}", i + 1);
+        }
+        assert_eq!(got.lines().count(), want.lines().count());
     }
 
     #[test]

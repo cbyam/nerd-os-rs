@@ -1,0 +1,339 @@
+NerdAxe Facts { platform: Axe, asic_chip: 0, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: true, log_tag: "nerdaxe", own_log_tag: "nerdaxe" }
+new:
+  buck Axe variant Axe
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1)
+init: false
+  buck Axe variant Axe
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 1 abs_max 0 MHz 0 mV version 204 asic_voltage 1200
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [5.0, 0.0, 0.0] vr 0 0
+NerdAxeGamma Facts { platform: Axe, asic_chip: 2, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: true, log_tag: "nerdaxeGamma", own_log_tag: "nerdaxeGamma" }
+new:
+  buck Axe variant AxeGamma
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1)
+init: false
+  buck Axe variant AxeGamma
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 1 abs_max 0 MHz 0 mV version 200 asic_voltage 1150
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 5.0, 0.0, 0.0, 5.0, 5.0] temps [5.0, 5.0, 5.0] vr 0 0
+NerdAxeGaia Facts { platform: Axe, asic_chip: 3, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdaxeGaia", own_log_tag: "nerdaxeGaia" }
+new:
+  buck Axe variant AxeGaia
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 10, mosi: 3, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (-1, -1)
+init: false
+  buck Axe variant AxeGaia
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 1 abs_max 0 MHz 1300 mV version 200 asic_voltage 940
+  eth_pins Some(EthPins { sclk: 10, mosi: 3, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 5.0, 0.0, 0.0, 5.0, 5.0] temps [5.0, 5.0, 5.0] vr 0 0
+NerdQAxePlus Facts { platform: NerdQAxe, asic_chip: 1, sensor_chip_offset_c: None, pid_max_of_sensors: true, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1250
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdOctaxePlus Facts { platform: NerdQAxe, asic_chip: 1, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1250
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdQAxePlus2 Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdQX Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "NerdQX" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 3) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 3) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 1250 MHz 1375 mV version 501 asic_voltage 1200
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdHaxeGamma Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdEko Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53667 { no_phase_shedding: false } variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: false
+  buck Tps536x7 Tps53667 { no_phase_shedding: false } variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdOctaxeGamma Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdoctaxegamma" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])", "0x4e Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])", "0x4e Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+Q1370 Facts { platform: Q1370, asic_chip: 2, sensor_chip_offset_c: Some(3.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "q1370", own_log_tag: "q1370" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 1200 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+Q1373 Facts { platform: Q1370, asic_chip: 3, sensor_chip_offset_c: Some(3.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "q1370", own_log_tag: "q1370" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth true tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth true tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 730 MHz 1200 mV version 501 asic_voltage 1010
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NexusS1 Facts { platform: Nexus, asic_chip: 3, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nexus", own_log_tag: "nexus" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 475 MHz 1000 mV version 1010 asic_voltage 920
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+=== with the I2C driver installed
+NerdAxe Facts { platform: Axe, asic_chip: 0, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: true, log_tag: "nerdaxe", own_log_tag: "nerdaxe" }
+new:
+  buck Axe variant Axe
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1)
+init: true
+  buck Axe variant Axe
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 1 abs_max 0 MHz 0 mV version 204 asic_voltage 1200
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [5.0, 0.0, 0.0] vr 0 0
+NerdAxeGamma Facts { platform: Axe, asic_chip: 2, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: true, log_tag: "nerdaxeGamma", own_log_tag: "nerdaxeGamma" }
+new:
+  buck Axe variant AxeGamma
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1)
+init: false
+  buck Axe variant AxeGamma
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok false
+  num_temp_sensors 1 abs_max 0 MHz 0 mV version 200 asic_voltage 1150
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 5.0, 0.0, 0.0, 5.0, 5.0] temps [5.0, 5.0, 5.0] vr 0 0
+NerdAxeGaia Facts { platform: Axe, asic_chip: 3, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdaxeGaia", own_log_tag: "nerdaxeGaia" }
+new:
+  buck Axe variant AxeGaia
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 10, mosi: 3, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (-1, -1)
+init: false
+  buck Axe variant AxeGaia
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok false
+  num_temp_sensors 1 abs_max 0 MHz 1300 mV version 200 asic_voltage 940
+  eth_pins Some(EthPins { sclk: 10, mosi: 3, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 5.0, 0.0, 0.0, 5.0, 5.0] temps [5.0, 5.0, 5.0] vr 0 0
+NerdQAxePlus Facts { platform: NerdQAxe, asic_chip: 1, sensor_chip_offset_c: None, pid_max_of_sensors: true, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: true
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1250
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdOctaxePlus Facts { platform: NerdQAxe, asic_chip: 1, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: true
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1250
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdQAxePlus2 Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: true
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdQX Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "NerdQX" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 3) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: true
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 3) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 495 MHz 1150 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdHaxeGamma Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: true
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdEko Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdqaxe+" }
+new:
+  buck Tps536x7 Tps53667 { no_phase_shedding: false } variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: true
+  buck Tps536x7 Tps53667 { no_phase_shedding: false } variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NerdOctaxeGamma Facts { platform: NerdQAxe, asic_chip: 2, sensor_chip_offset_c: Some(10.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nerdqaxe+", own_log_tag: "nerdoctaxegamma" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])", "0x4e Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16)
+init: true
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])", "0x4e Gpio(2, 12) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 800 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins Some(EthPins { sclk: 2, mosi: 12, miso: 16, cs: 21 }) has_ethernet false can_ext false can_pins (21, 16) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+Q1370 Facts { platform: Q1370, asic_chip: 2, sensor_chip_offset_c: Some(3.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "q1370", own_log_tag: "q1370" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 1200 MHz 1400 mV version 501 asic_voltage 1150
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+Q1373 Facts { platform: Q1370, asic_chip: 3, sensor_chip_offset_c: Some(3.0), pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "q1370", own_log_tag: "q1370" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth true tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10)
+init: false
+  buck Tps536x7 Tps53647 variant Classic
+  mux ["0x4c Expander(3, 4) cal (1.09, [-29.5, -29.5, -29.5, -29.5])"] has_mux [false, false]
+  has_eth true tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 730 MHz 1200 mV version 501 asic_voltage 1010
+  eth_pins None has_ethernet true can_ext true can_pins (1, 10) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0
+NexusS1 Facts { platform: Nexus, asic_chip: 3, sensor_chip_offset_c: None, pid_max_of_sensors: false, pid_use_max_setting: false, log_tag: "nexus", own_log_tag: "nexus" }
+new:
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1)
+init: true
+  buck Tps536x7 Tps53647 variant Classic
+  mux [] has_mux [false, false]
+  has_eth false tps53667 false has_can_ext false hat false vr_ok true
+  num_temp_sensors 0 abs_max 475 MHz 1000 mV version 1010 asic_voltage 920
+  eth_pins None has_ethernet false can_ext false can_pins (-1, -1) can_slave false
+  power [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] temps [0.0, 0.0, 0.0] vr 0 0

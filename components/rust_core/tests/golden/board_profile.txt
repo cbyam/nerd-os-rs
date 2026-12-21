@@ -1,4 +1,187 @@
 # Golden outputs (the former C/C++ code), see tests/golden/mod.rs
+=== nexus_s1_profile
+count 4
+sha256 6605bea55dee9b1a9cac12f09516b7cbb1b3798ac3b0fa19e7ea7c4935948240
+--- sample 0
+| NexusS1 tps53667=false six_phase=false
+| device_model Nexus S1
+| mining_agent Nexus S1
+| version 1010
+| asic_model BM1373
+| asic_count 4
+| job_interval_ms 500
+| frequencies [300, 325, 350, 375, 391, 400, 425, 450, 475]
+| voltages [900, 910, 920, 930, 940, 950, 960, 970, 980, 990, 1000]
+| default_frequency 391
+| default_voltage_mv 920
+| abs_max_frequency 475
+| abs_min_voltage_mv 900
+| abs_max_voltage_mv 1000
+| eco_frequency 0
+| eco_voltage_mv 0
+| init_voltage_mv 950
+| num_phases 4
+| imax 180
+| ifault 1130430464
+| fan_invert_polarity false
+| fan_perc 1120403456
+| flip_screen false
+| num_temp_sensors 0
+| vr_max_temp 1120403456
+| pid [Pid { target_temp: 55, p: 600, i: 10, d: 1000 }, Pid { target_temp: 72, p: 600, i: 10, d: 1000 }]
+| fan_mode0 2
+| num_fans 2
+| fan_label0 M2
+| fan_label1 M1
+| max_pin 1126825984
+| min_pin 1112014848
+| max_vin 1095761920
+| min_vin 1093664768
+| min_current_a 0
+| max_current_a 1097859072
+| max_difficulty 4096
+| min_difficulty 1024
+| min_difficulty_dual_pool 512
+| swarm_color #e700d8
+| default_theme cosmic
+| vr_frequency 25011
+| has_hash_counter true
+| tps53667 false
+--- sample 1
+| NexusS1 tps53667=true six_phase=false
+| device_model Nexus S1
+| mining_agent Nexus S1
+| version 1010
+| asic_model BM1373
+| asic_count 4
+| job_interval_ms 500
+| frequencies [300, 325, 350, 375, 391, 400, 425, 450, 475]
+| voltages [900, 910, 920, 930, 940, 950, 960, 970, 980, 990, 1000]
+| default_frequency 391
+| default_voltage_mv 920
+| abs_max_frequency 475
+| abs_min_voltage_mv 900
+| abs_max_voltage_mv 1000
+| eco_frequency 0
+| eco_voltage_mv 0
+| init_voltage_mv 950
+| num_phases 4
+| imax 180
+| ifault 1130430464
+| fan_invert_polarity false
+| fan_perc 1120403456
+| flip_screen false
+| num_temp_sensors 0
+| vr_max_temp 1120403456
+| pid [Pid { target_temp: 55, p: 600, i: 10, d: 1000 }, Pid { target_temp: 72, p: 600, i: 10, d: 1000 }]
+| fan_mode0 2
+| num_fans 2
+| fan_label0 M2
+| fan_label1 M1
+| max_pin 1126825984
+| min_pin 1112014848
+| max_vin 1095761920
+| min_vin 1093664768
+| min_current_a 0
+| max_current_a 1097859072
+| max_difficulty 4096
+| min_difficulty 1024
+| min_difficulty_dual_pool 512
+| swarm_color #e700d8
+| default_theme cosmic
+| vr_frequency 25011
+| has_hash_counter true
+| tps53667 false
+--- sample 2
+| NexusS1 tps53667=false six_phase=true
+| device_model Nexus S1
+| mining_agent Nexus S1
+| version 1010
+| asic_model BM1373
+| asic_count 4
+| job_interval_ms 500
+| frequencies [300, 325, 350, 375, 391, 400, 425, 450, 475]
+| voltages [900, 910, 920, 930, 940, 950, 960, 970, 980, 990, 1000]
+| default_frequency 391
+| default_voltage_mv 920
+| abs_max_frequency 475
+| abs_min_voltage_mv 900
+| abs_max_voltage_mv 1000
+| eco_frequency 0
+| eco_voltage_mv 0
+| init_voltage_mv 950
+| num_phases 4
+| imax 180
+| ifault 1130430464
+| fan_invert_polarity false
+| fan_perc 1120403456
+| flip_screen false
+| num_temp_sensors 0
+| vr_max_temp 1120403456
+| pid [Pid { target_temp: 55, p: 600, i: 10, d: 1000 }, Pid { target_temp: 72, p: 600, i: 10, d: 1000 }]
+| fan_mode0 2
+| num_fans 2
+| fan_label0 M2
+| fan_label1 M1
+| max_pin 1126825984
+| min_pin 1112014848
+| max_vin 1095761920
+| min_vin 1093664768
+| min_current_a 0
+| max_current_a 1097859072
+| max_difficulty 4096
+| min_difficulty 1024
+| min_difficulty_dual_pool 512
+| swarm_color #e700d8
+| default_theme cosmic
+| vr_frequency 25011
+| has_hash_counter true
+| tps53667 false
+--- sample 3
+| NexusS1 tps53667=true six_phase=true
+| device_model Nexus S1
+| mining_agent Nexus S1
+| version 1010
+| asic_model BM1373
+| asic_count 4
+| job_interval_ms 500
+| frequencies [300, 325, 350, 375, 391, 400, 425, 450, 475]
+| voltages [900, 910, 920, 930, 940, 950, 960, 970, 980, 990, 1000]
+| default_frequency 391
+| default_voltage_mv 920
+| abs_max_frequency 475
+| abs_min_voltage_mv 900
+| abs_max_voltage_mv 1000
+| eco_frequency 0
+| eco_voltage_mv 0
+| init_voltage_mv 950
+| num_phases 4
+| imax 180
+| ifault 1130430464
+| fan_invert_polarity false
+| fan_perc 1120403456
+| flip_screen false
+| num_temp_sensors 0
+| vr_max_temp 1120403456
+| pid [Pid { target_temp: 55, p: 600, i: 10, d: 1000 }, Pid { target_temp: 72, p: 600, i: 10, d: 1000 }]
+| fan_mode0 2
+| num_fans 2
+| fan_label0 M2
+| fan_label1 M1
+| max_pin 1126825984
+| min_pin 1112014848
+| max_vin 1095761920
+| min_vin 1093664768
+| min_current_a 0
+| max_current_a 1097859072
+| max_difficulty 4096
+| min_difficulty 1024
+| min_difficulty_dual_pool 512
+| swarm_color #e700d8
+| default_theme cosmic
+| vr_frequency 25011
+| has_hash_counter true
+| tps53667 false
 === profiles_match_the_former_constructors
 count 48
 sha256 8136d9dee11708832d2c60acc5578071e307afd7a2af9024f7c7f448977ea64f

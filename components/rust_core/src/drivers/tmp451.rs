@@ -82,6 +82,15 @@ impl Tmp451 {
         f(&mut self.s.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
+    pub fn addr(&self) -> u8 {
+        self.addr
+    }
+
+    /// The calibration: scale and per-channel offsets.
+    pub fn cal(&self) -> (f32, [f32; 4]) {
+        self.with(|s| (s.cal_scale, s.cal_off))
+    }
+
     pub fn set_cal(&self, scale: f32, off: [f32; 4]) {
         self.with(|s| {
             s.cal_scale = scale;

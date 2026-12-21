@@ -89,6 +89,28 @@ fn profiles_match_the_former_constructors() {
     rec.finish();
 }
 
+/// The Nexus S1 (no former constructor): recorded on its own, so the
+/// profiles can move without changing it.
+#[test]
+fn nexus_s1_profile() {
+    let mut rec = Rec::new("board_profile", "nexus_s1_profile");
+    for (tps67, six) in [(false, false), (true, false), (false, true), (true, true)] {
+        let p = profile(
+            BoardId::from_int(12).unwrap(),
+            &Detect {
+                tps53667: tps67,
+                six_phase: six,
+            },
+        );
+        let mut out = format!("NexusS1 tps53667={tps67} six_phase={six}");
+        for (k, v) in fields(&p) {
+            out += &format!("\n{k} {v}");
+        }
+        rec.add(out);
+    }
+    rec.finish();
+}
+
 /// The board numbers of the C API (`board_profile()`): 11 is the Q1373,
 /// 12 the Nexus S1 (no C counterpart, so not in the golden file), outside
 /// 0..13 none.

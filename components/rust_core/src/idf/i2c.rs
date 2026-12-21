@@ -297,11 +297,22 @@ pub fn delete() -> EspErr {
 
 static INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: `init()` succeeds on this thread (every transaction still
+    /// fails), so board code runs past it.
+    pub static TEST_INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Installs the driver (once; called from the board constructors for strap
 /// detection and from `initBoard()`).
 pub fn init() -> EspErr {
     use std::sync::atomic::Ordering;
     if INSTALLED.load(Ordering::Acquire) {
+        return ESP_OK;
+    }
+    #[cfg(test)]
+    if TEST_INSTALLED.with(|t| t.get()) {
         return ESP_OK;
     }
     // zeroed, as the C initializer

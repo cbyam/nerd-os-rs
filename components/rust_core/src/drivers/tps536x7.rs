@@ -153,6 +153,10 @@ impl Tps536x7 {
         }
     }
 
+    pub fn chip(&self) -> Chip {
+        self.chip
+    }
+
     fn tag(&self) -> &'static CStr {
         match self.chip {
             Chip::Tps53647 => c"TPS53647.c",
