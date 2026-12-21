@@ -225,7 +225,12 @@ fn trim_step(env: &mut impl Env, chain: f32, offset: &mut [f32; MAX_CHIPS]) -> b
         }
         let next = have + (want - have).clamp(-CHIP_STEP, CHIP_STEP);
         if env.step_chip(i, chain + next) {
-            log!(Info, TAG, "chip {i}: {} MHz", crate::util::cutil::fixed((chain + next) as f64, 2));
+            log!(
+                Info,
+                TAG,
+                "chip {i}: {} MHz",
+                crate::util::cutil::fixed((chain + next) as f64, 2)
+            );
             offset[i] = next;
         } else {
             log!(

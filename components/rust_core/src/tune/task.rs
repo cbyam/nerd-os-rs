@@ -90,7 +90,9 @@ fn board() -> Board {
     let start = if manual.mhz > defaults.mhz {
         Point {
             mhz: manual.mhz.min(b.abs_max_frequency as f32),
-            mv: manual.mv.clamp(b.abs_min_voltage_mv as u16, b.abs_max_voltage_mv as u16),
+            mv: manual
+                .mv
+                .clamp(b.abs_min_voltage_mv as u16, b.abs_max_voltage_mv as u16),
         }
     } else {
         defaults
@@ -99,7 +101,11 @@ fn board() -> Board {
     let pid = b.pid[0].target_temp as f32;
     // the PID holds the chips at its target while the fans have room: past
     // a few degrees over it they ran out
-    let chip_hot_c = if pid > 0.0 { (pid + 5.0).min(overheat - 3.0) } else { overheat - 3.0 };
+    let chip_hot_c = if pid > 0.0 {
+        (pid + 5.0).min(overheat - 3.0)
+    } else {
+        overheat - 3.0
+    };
     let vr_cut = (crate::config::cfg::fan_overheat_temp(1) as f32).min(if b.vr_max_temp > 0.0 {
         b.vr_max_temp
     } else {
@@ -141,9 +147,9 @@ fn sample<'a>(
         && crate::system::error().0 == 0;
     let some = |v: f32| (v > 0.0).then_some(v);
     let fans = crate::board::api::info().num_fans.clamp(0, 2);
-    let fan = (0..fans).map(|ch| f32::from(mgmt::fan_get(ch, 1))).fold(None, |a: Option<f32>, f| {
-        Some(a.map_or(f, |a| a.max(f)))
-    });
+    let fan = (0..fans)
+        .map(|ch| f32::from(mgmt::fan_get(ch, 1)))
+        .fold(None, |a: Option<f32>, f| Some(a.map_or(f, |a| a.max(f))));
     let s = Sample {
         now_ms,
         working: running && ghs.iter().sum::<f64>() > 0.0,
@@ -241,7 +247,10 @@ fn run() -> ! {
         }
         shared().status = Some(st);
         if let Some(lock) = t.saved().filter(|l| Some(l) != last_saved.as_ref()) {
-            config::set(b"tune_lock", crate::util::ajson::Json::Str(encode_saved(&lock).into_bytes()));
+            config::set(
+                b"tune_lock",
+                crate::util::ajson::Json::Str(encode_saved(&lock).into_bytes()),
+            );
             last_saved = Some(lock);
         }
     }

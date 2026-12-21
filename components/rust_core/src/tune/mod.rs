@@ -163,7 +163,10 @@ impl Board {
     }
 
     fn trim_floor_mv(&self) -> u16 {
-        self.defaults.mv.saturating_sub(TRIM_BELOW_MV).max(self.min_mv)
+        self.defaults
+            .mv
+            .saturating_sub(TRIM_BELOW_MV)
+            .max(self.min_mv)
     }
 
     /// Whether a stored point is one this board could have locked.
@@ -344,7 +347,13 @@ impl Measure {
     }
 
     fn window(&self) -> Window {
-        let pct = |g: f64, e: f64| if g + e > 0.0 { 100.0 * e / (g + e) } else { 0.0 };
+        let pct = |g: f64, e: f64| {
+            if g + e > 0.0 {
+                100.0 * e / (g + e)
+            } else {
+                0.0
+            }
+        };
         let n = f64::from(self.n.max(1));
         let chips: Vec<ChipStat> = (0..self.chip_ghs.len())
             .map(|i| {
@@ -397,10 +406,20 @@ impl Measure {
     fn feed(&mut self, s: &Sample, g: &Goal, expected: &[f64]) -> Option<Verdict> {
         let now = s.now_ms;
         // limits hold with or without work
-        let hot = s.chip_c.map_or(true, |t| t > g.hard_chip_c) || s.vr_c.map_or(true, |t| t > g.hard_vr_c);
-        self.hot_since = if hot { self.hot_since.or(Some(now)) } else { None };
-        let watts = s.pin_w.is_some_and(|w| w > g.hard_pin_w) || s.vin.is_some_and(|v| v < g.min_vin);
-        self.watts_since = if watts { self.watts_since.or(Some(now)) } else { None };
+        let hot = s.chip_c.map_or(true, |t| t > g.hard_chip_c)
+            || s.vr_c.map_or(true, |t| t > g.hard_vr_c);
+        self.hot_since = if hot {
+            self.hot_since.or(Some(now))
+        } else {
+            None
+        };
+        let watts =
+            s.pin_w.is_some_and(|w| w > g.hard_pin_w) || s.vin.is_some_and(|v| v < g.min_vin);
+        self.watts_since = if watts {
+            self.watts_since.or(Some(now))
+        } else {
+            None
+        };
         if self.hot_since.is_some_and(|t| now - t >= FAIL_MS) {
             return self.verdict(Kind::Thermal);
         }
@@ -456,14 +475,19 @@ impl Measure {
         if elapsed >= self.warmup_ms + 60_000 {
             let w = self.window();
             if w.err_pct > self.max_err * 4.0 {
-                return Some(Verdict { kind: Kind::Errors, w });
+                return Some(Verdict {
+                    kind: Kind::Errors,
+                    w,
+                });
             }
         }
         if elapsed < self.warmup_ms + self.window_ms {
             return None;
         }
         let w = self.window();
-        let bad = w.err_pct > self.max_err || w.worst_chip_pct > self.max_chip_err || w.eff < MIN_EFFICIENCY;
+        let bad = w.err_pct > self.max_err
+            || w.worst_chip_pct > self.max_chip_err
+            || w.eff < MIN_EFFICIENCY;
         Some(Verdict {
             kind: if bad { Kind::Errors } else { Kind::Stable },
             w,
@@ -498,7 +522,11 @@ enum Phase {
     Fixed,
     Climb,
     /// Lowering the voltage at `base`, which measured `ghs`.
-    Trim { base: Point, ghs: f64, trimmed: bool },
+    Trim {
+        base: Point,
+        ghs: f64,
+        trimmed: bool,
+    },
     /// Measuring the locked point before the chips, then rounds.
     Chips(Option<Chips>),
     Watch,
@@ -584,7 +612,10 @@ impl Tuner {
             best: None,
             best_jth: f64::MAX,
             worse: 0,
-            peak_mhz: saved.as_ref().filter(|_| mode == Mode::Eco).map(|s| s.point.mhz),
+            peak_mhz: saved
+                .as_ref()
+                .filter(|_| mode == Mode::Eco)
+                .map(|s| s.point.mhz),
             bumps: 0,
             error_wall: None,
             measure: None,
@@ -644,7 +675,10 @@ impl Tuner {
             trims: self.trims.clone(),
             locked: self.locked,
             last: self.last,
-            progress: self.measure.as_ref().map_or(0.0, |m| m.progress(self.now_ms)),
+            progress: self
+                .measure
+                .as_ref()
+                .map_or(0.0, |m| m.progress(self.now_ms)),
             window: self.window.clone(),
         }
     }
@@ -741,7 +775,9 @@ impl Tuner {
                     None => self.at.mhz = up,
                 }
             }
-            Kind::Errors if !g.eco && self.bumps < MAX_MV_BUMPS && self.at.mv + MV_STEP <= b.max_mv => {
+            Kind::Errors
+                if !g.eco && self.bumps < MAX_MV_BUMPS && self.at.mv + MV_STEP <= b.max_mv =>
+            {
                 self.bumps += 1;
                 self.at.mv += MV_STEP;
             }
@@ -936,8 +972,9 @@ impl Tuner {
         match v.kind {
             Kind::Stable => {
                 // a raised chip that went slow wastes its extra clock
-                let slow = (0..self.trims.len())
-                    .find(|&i| self.trims[i] > 0 && w.chips.get(i).is_some_and(|c| c.eff < WEAK_CHIP));
+                let slow = (0..self.trims.len()).find(|&i| {
+                    self.trims[i] > 0 && w.chips.get(i).is_some_and(|c| c.eff < WEAK_CHIP)
+                });
                 if let Some(i) = slow {
                     self.trims[i] = (self.trims[i] - CHIP_STEP_MHZ).max(0);
                     self.last = Some("slow chip");
@@ -950,7 +987,8 @@ impl Tuner {
                     && w.vrmax < g.vr_c - 2.0
                     && w.fan_avg < g.fan_pct - 5.0
                     && w.pmax + step_w < g.pin_w
-                    && up + f32::from(self.trims.iter().copied().max().unwrap_or(0).max(0)) <= b.max_mhz
+                    && up + f32::from(self.trims.iter().copied().max().unwrap_or(0).max(0))
+                        <= b.max_mhz
                     && self.error_wall.map_or(true, |wall| up < wall);
                 if !room {
                     return;
@@ -974,12 +1012,13 @@ impl Tuner {
             k => {
                 if k == Kind::Errors {
                     // a raised chip is the likely cause, not the chain
-                    let raised = (0..self.trims.len())
-                        .filter(|&i| self.trims[i] > 0)
-                        .max_by(|&a, &b| {
-                            let e = |i: usize| w.chips.get(i).map_or(0.0, |c| c.err_pct);
-                            e(a).total_cmp(&e(b))
-                        });
+                    let raised =
+                        (0..self.trims.len())
+                            .filter(|&i| self.trims[i] > 0)
+                            .max_by(|&a, &b| {
+                                let e = |i: usize| w.chips.get(i).map_or(0.0, |c| c.err_pct);
+                                e(a).total_cmp(&e(b))
+                            });
                     if let Some(i) = raised {
                         self.trims[i] = (self.trims[i] - CHIP_STEP_MHZ).max(0);
                         self.last = Some("chip errors");
@@ -1054,7 +1093,9 @@ pub fn decode_saved(b: &[u8]) -> Option<Saved> {
     let mode = Mode::from_code(it.next()?.parse().ok()?)?;
     let khz: u32 = it.next()?.parse().ok()?;
     let mv: u16 = it.next()?.parse().ok()?;
-    let trims = it.map(|t| t.parse::<i16>().ok()).collect::<Option<Vec<_>>>()?;
+    let trims = it
+        .map(|t| t.parse::<i16>().ok())
+        .collect::<Option<Vec<_>>>()?;
     Some(Saved {
         mode,
         point: Point {

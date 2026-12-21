@@ -212,6 +212,27 @@ mod tests {
     }
 
     #[test]
+    fn tuner_mode_trims_and_restart() {
+        let mut r = Rec::default();
+        let mut a = Applied::default();
+        apply(&w(Setting::TuneMode, 0, 3, None), &mut a, false, &mut r);
+        apply(
+            &w(Setting::ChipTrims, 0, 0, Some(b"0,-20")),
+            &mut a,
+            false,
+            &mut r,
+        );
+        // a restart bumps the generation the tuner task watches
+        apply(&w(Setting::TuneRestart, 0, 1, None), &mut a, false, &mut r);
+        // false is no restart
+        apply(&w(Setting::TuneRestart, 0, 0, None), &mut a, false, &mut r);
+        assert_eq!(
+            r.0,
+            ["tune_mode=u16:3", "chip_trims=s:0,-20", "tune_gen=u16:1"]
+        );
+    }
+
+    #[test]
     fn pools_fans_and_verification() {
         let mut r = Rec::default();
         let mut a = Applied::default();

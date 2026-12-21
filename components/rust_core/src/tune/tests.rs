@@ -4,8 +4,14 @@
 use super::*;
 
 const B: Board = Board {
-    defaults: Point { mhz: 600.0, mv: 1150 },
-    start: Point { mhz: 700.0, mv: 1180 },
+    defaults: Point {
+        mhz: 600.0,
+        mv: 1150,
+    },
+    start: Point {
+        mhz: 700.0,
+        mv: 1180,
+    },
     max_mhz: 800.0,
     min_mv: 1050,
     max_mv: 1400,
@@ -118,7 +124,11 @@ fn saved(m: Mode, mhz: f32, mv: u16, trims: &[i16]) -> Option<Saved> {
 #[test]
 fn default_never_moves() {
     let mut b = Bench::new(Mode::Default, saved(Mode::Default, 700.0, 1180, &[]));
-    assert_eq!(b.t.start().point, B.defaults, "a saved point means nothing to default");
+    assert_eq!(
+        b.t.start().point,
+        B.defaults,
+        "a saved point means nothing to default"
+    );
     b.room = 20.0;
     b.run(3600);
     assert!(b.moves.is_empty());
@@ -152,7 +162,11 @@ fn eco_stops_at_the_efficiency_peak_without_adding_voltage() {
     let s = b.t.status();
     assert_eq!(s.phase, "watching");
     assert_eq!(s.last, Some("efficiency peak"));
-    assert!(b.moves.iter().all(|m| m.point.mv <= 1150), "no voltage bumps: {:?}", b.moves);
+    assert!(
+        b.moves.iter().all(|m| m.point.mv <= 1150),
+        "no voltage bumps: {:?}",
+        b.moves
+    );
     let locked = s.locked.unwrap();
     assert!(locked.mhz <= 637.5, "{locked:?}");
     assert!(locked.mv < 1150, "{locked:?}");
@@ -166,7 +180,9 @@ fn errors_get_voltage_first_then_end_the_climb() {
     b.run(8 * 3600);
     let s = b.t.status();
     assert!(
-        b.moves.iter().any(|m| m.point.mhz == 700.0 && m.point.mv > 1180),
+        b.moves
+            .iter()
+            .any(|m| m.point.mhz == 700.0 && m.point.mv > 1180),
         "voltage bumps at the erring clock first: {:?}",
         b.moves
     );
@@ -174,7 +190,12 @@ fn errors_get_voltage_first_then_end_the_climb() {
     let tries = b.moves.iter().filter(|m| m.point.mhz == 700.0).count();
     assert_eq!(s.locked.unwrap().mhz, 687.5);
     b.run(8 * 3600);
-    assert_eq!(b.moves.iter().filter(|m| m.point.mhz >= 700.0).count(), tries, "{:?}", b.moves);
+    assert_eq!(
+        b.moves.iter().filter(|m| m.point.mhz >= 700.0).count(),
+        tries,
+        "{:?}",
+        b.moves
+    );
     assert!(b.moves.iter().all(|m| m.point.mhz <= 700.0));
 }
 
@@ -219,7 +240,14 @@ fn eco_lowers_a_weak_chip_but_raises_none() {
 #[test]
 fn a_warm_afternoon_backs_off_and_the_night_climbs_back() {
     let mut b = Bench::new(Mode::Max, saved(Mode::Max, 700.0, 1170, &[0, 0, 0, 0]));
-    assert_eq!(b.t.start().point, Point { mhz: 700.0, mv: 1170 }, "resumes the lock");
+    assert_eq!(
+        b.t.start().point,
+        Point {
+            mhz: 700.0,
+            mv: 1170
+        },
+        "resumes the lock"
+    );
     b.room = -2.0;
     b.run(1800);
     assert!(b.moves.is_empty(), "a lock that holds stays: {:?}", b.moves);
@@ -244,7 +272,10 @@ fn a_raised_chip_that_starts_erring_comes_down_first() {
     b.run(15 * 60);
     assert_eq!(b.mhz(), 700.0, "the chain stays");
     assert_eq!(b.at.trims[0], 10, "{:?}", b.at);
-    assert!(matches!(b.t.status().last, Some("slow chip" | "chip errors")));
+    assert!(matches!(
+        b.t.status().last,
+        Some("slow chip" | "chip errors")
+    ));
 }
 
 #[test]
@@ -352,14 +383,21 @@ fn a_saved_point_outside_the_board_or_of_another_mode_is_ignored() {
 fn saved_trims_are_kept_and_limited() {
     let t = Tuner::new(Mode::Max, B, saved(Mode::Max, 780.0, 1180, &[30, -10]));
     let m = t.start();
-    assert_eq!(m.trims, [20, -10, 0, 0], "no chip past 800 MHz, short lists padded");
+    assert_eq!(
+        m.trims,
+        [20, -10, 0, 0],
+        "no chip past 800 MHz, short lists padded"
+    );
 }
 
 #[test]
 fn a_saved_lock_round_trips() {
     let s = Saved {
         mode: Mode::Max,
-        point: Point { mhz: 712.5, mv: 1170 },
+        point: Point {
+            mhz: 712.5,
+            mv: 1170,
+        },
         trims: vec![10, 0, -20, 0],
     };
     let txt = encode_saved(&s);

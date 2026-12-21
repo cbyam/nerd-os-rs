@@ -287,6 +287,17 @@ mod tests {
     }
 
     #[test]
+    fn tune_modes_by_name() {
+        let j = |s: &str| crate::util::ajson::deserialize(s.as_bytes()).unwrap();
+        assert_eq!(tune_mode(&j("\"manual\"")), Some(0));
+        assert_eq!(tune_mode(&j("\"default\"")), Some(1));
+        assert_eq!(tune_mode(&j("\"eco\"")), Some(2));
+        assert_eq!(tune_mode(&j("\"max\"")), Some(3));
+        assert_eq!(tune_mode(&j("\"turbo\"")), None);
+        assert_eq!(tune_mode(&j("3")), None);
+    }
+
+    #[test]
     fn pid_and_fee_saturate() {
         assert_eq!(hundredths(1.5), 150);
         assert_eq!(hundredths(-1.0), 0);

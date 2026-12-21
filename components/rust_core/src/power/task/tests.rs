@@ -704,7 +704,10 @@ fn chip_trims_go_to_the_ramp_once_per_change() {
     // none configured: nothing sent
     assert!(!f.take().iter().any(|s| s.starts_with("trims ")));
     let trims = |f: &mut Fake| -> Vec<String> {
-        f.take().into_iter().filter(|s| s.starts_with("trims ")).collect()
+        f.take()
+            .into_iter()
+            .filter(|s| s.starts_with("trims "))
+            .collect()
     };
     f.trims = vec![0, 15, -10, 0];
     t.cycle(&mut f);

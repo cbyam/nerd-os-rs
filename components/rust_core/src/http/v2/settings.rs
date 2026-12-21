@@ -10,8 +10,8 @@ use crate::http::json::*;
 use crate::http::reply::{send_doc, set_json};
 use crate::http::settings::num_f32;
 use crate::http::settings::{
-    boolean, chip_trims, fans, field, tune_mode, flag, nonzero, screen_off_secs, string, tenths, uint, Out, Setting as S,
-    Write,
+    boolean, chip_trims, fans, field, flag, nonzero, screen_off_secs, string, tenths, tune_mode,
+    uint, Out, Setting as S, Write,
 };
 use crate::http::sources::{board, fan_settings, reload_settings};
 use crate::idf::httpd::Request;
@@ -117,7 +117,10 @@ pub fn v2_settings(s: &V2Settings) -> Json {
     d.cstr("tuneMode", Some(s.tune_mode));
     d.arr(
         "chipTrims",
-        s.chip_trims.iter().map(|&t| Json::Num(crate::util::ajson::Num::I(t as i64))).collect(),
+        s.chip_trims
+            .iter()
+            .map(|&t| Json::Num(crate::util::ajson::Num::I(t as i64)))
+            .collect(),
     );
     d.arr("frequencyOptions", u32_list(&s.frequency_options))
         .arr("voltageOptions", u32_list(&s.voltage_options))

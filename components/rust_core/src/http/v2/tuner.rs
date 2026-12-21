@@ -22,7 +22,8 @@ fn text(s: &str) -> Json {
 
 fn point(p: Point) -> Obj {
     let mut o = Obj::new();
-    o.float("frequency", p.mhz).uint("coreVoltage", u64::from(p.mv));
+    o.float("frequency", p.mhz)
+        .uint("coreVoltage", u64::from(p.mv));
     o
 }
 
@@ -61,12 +62,18 @@ pub fn tuner_doc(mode: &str, s: Option<&Status>) -> Json {
             .obj("point", point(s.point))
             .arr(
                 "chipTrims",
-                s.trims.iter().map(|t| Json::Num(Num::I(i64::from(*t)))).collect(),
+                s.trims
+                    .iter()
+                    .map(|t| Json::Num(Num::I(i64::from(*t))))
+                    .collect(),
             )
             .set("locked", s.locked.map_or(Json::Null, |p| point(p).into()))
             .set("last", s.last.map_or(Json::Null, text))
             .float("progress", s.progress)
-            .set("window", s.window.as_ref().map_or(Json::Null, |w| window(w).into()));
+            .set(
+                "window",
+                s.window.as_ref().map_or(Json::Null, |w| window(w).into()),
+            );
     }
     d.into()
 }
