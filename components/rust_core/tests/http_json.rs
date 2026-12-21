@@ -758,8 +758,10 @@ fn pool_timing_fields() {
     t.accepted(0, 10_000_000);
     t.job_height(0, 100, 1_000_000);
     t.job_height(0, 101, 20_000_000);
-    let mut m = ManagerInfo::default();
-    m.selected = 0;
+    let mut m = ManagerInfo {
+        selected: 0,
+        ..Default::default()
+    };
     m.pools[0].timing = PoolTimingInfo::from_timing(&t.pool(0), 50_000_000);
     m.pools[1].timing = PoolTimingInfo::from_timing(&t.pool(1), 50_000_000);
     let doc =
