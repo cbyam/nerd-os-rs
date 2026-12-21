@@ -132,6 +132,7 @@ Real-time mining telemetry. Used by the Home page (polled every 2s).
     "sharesRejected": 3,
     "frequency": 525,
     "asicCount": 4,
+    "chipsDetected": 4,
     "smallCoreCount": 672,
     "chips": [
       { "hashRate": 300.2, "errorHashRate": 0.8 },
@@ -230,6 +231,8 @@ Real-time mining telemetry. Used by the Home page (polled every 2s).
 ```
 
 The `history` object is only present when `ts` query parameter is provided. It contains arrays of hashrate and temperature samples for charting.
+
+`performance.chipsDetected` is how many chips answered at boot; fewer than `asicCount` means chips are missing or broken (0 while the chips are not powered).
 
 `performance.chips[]` has one entry per ASIC (`asicCount` entries) with the per-chip valid hashrate (`hashRate`) and the hashrate lost to hardware errors (`errorHashRate`), both in GH/s from the ASIC counters. The chip's total is `hashRate + errorHashRate`. Both are `0` while the device is shut down.
 

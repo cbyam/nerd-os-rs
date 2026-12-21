@@ -389,6 +389,7 @@ fn dashboard() {
             shares_rejected: s.shares_rejected,
             frequency: s.frequency,
             asic_count: n,
+            chips_detected: n,
             small_core_count: s.small_core_count,
             chip_hashrate: rates,
             chip_error_rate: errors,

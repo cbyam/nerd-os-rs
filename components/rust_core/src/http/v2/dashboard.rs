@@ -69,6 +69,9 @@ pub struct Dashboard {
     pub shares_rejected: u64,
     pub frequency: c_int,
     pub asic_count: c_int,
+    /// the chips that answered at boot (fewer than `asic_count`: some are
+    /// missing or broken)
+    pub chips_detected: c_int,
     pub small_core_count: c_int,
     /// `asic_count` entries each
     pub chip_hashrate: Vec<f32>,
@@ -143,6 +146,7 @@ pub fn dashboard(s: &Dashboard) -> Json {
         .uint("sharesRejected", s.shares_rejected)
         .int("frequency", s.frequency as i64)
         .int("asicCount", s.asic_count as i64)
+        .int("chipsDetected", s.chips_detected as i64)
         .int("smallCoreCount", s.small_core_count as i64);
     let chips = floats(&s.chip_hashrate, s.asic_count)
         .zip(floats(&s.chip_error_rate, s.asic_count))
@@ -301,6 +305,7 @@ pub(crate) fn get(req: &mut Request) -> EspErr {
     d.shares_rejected = st.rejected;
     d.frequency = b.asic_frequency;
     d.asic_count = b.asic_count;
+    d.chips_detected = b.chips_detected;
     d.small_core_count = small_core_count();
 
     // per chip: valid and error hashrate (GH/s, the ASIC counters), temp
