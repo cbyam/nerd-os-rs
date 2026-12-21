@@ -253,7 +253,7 @@ pub fn job_difficulty(job: &[u8; JOB_LEN], nonce: u32, rolled_version: u32) -> f
     let merkle = swap_words(&reversed(&field(14)));
     let prev = swap_words(&reversed(&field(46)));
     nonce_difficulty(
-        rolled_version ^ le(78),
+        crate::mining::asic::rolled_version(le(78), rolled_version),
         &prev,
         &merkle,
         le(10),
@@ -422,6 +422,11 @@ mod tests {
         job[46..78].copy_from_slice(&reversed(&swap_words(&prev)));
         job[78..82].copy_from_slice(&0x2000_0000u32.to_le_bytes());
         let expected = nonce_difficulty(0x2000_2000, &prev, &merkle, 0x66f0_0000, 0x1703_a30c, 42);
+        assert_eq!(job_difficulty(&job, 42, 0x2000), expected);
+
+        // a template bit inside the rolled bits (16) is replaced, not
+        // flipped (XOR gave 0x2001_2000 here)
+        job[78..82].copy_from_slice(&0x2001_0000u32.to_le_bytes());
         assert_eq!(job_difficulty(&job, 42, 0x2000), expected);
     }
 }

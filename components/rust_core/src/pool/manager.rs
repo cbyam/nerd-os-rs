@@ -510,13 +510,15 @@ impl Task {
         ntime: u32,
         nonce: u32,
         version_rolled: u32,
-        version_base: u32,
     ) {
         let proto = self.proto();
         match &*proto {
             Proto::V1 { session, .. } => {
-                // mining.submit takes the rolled bits (delta), not the version
-                let delta = version_rolled ^ version_base;
+                // BIP-310: mining.submit takes the rolled bits of the
+                // version (the pool puts them under its mask), not a XOR
+                // with the job's version, which flips a bit the template
+                // had set there
+                let version_bits = version_rolled & crate::mining::asic::ROLLED_BITS;
                 let user = lock(&self.config).user.clone();
                 v1::send_tracked(&mut TIo(self.transport(&proto)), session, |s| {
                     s.submit(
@@ -525,7 +527,7 @@ impl Task {
                         extranonce2.to_bytes(),
                         ntime,
                         nonce,
-                        delta,
+                        version_bits,
                     )
                 });
             }
@@ -1441,7 +1443,6 @@ impl Manager {
         ntime: u32,
         nonce: u32,
         version_rolled: u32,
-        version_base: u32,
     ) {
         let Some(t) = self.task(pool) else {
             log!(Error, TAG, "stratum task is null");
@@ -1451,14 +1452,7 @@ impl Manager {
             log!(Error, TAG, "selected pool not connected");
             return;
         }
-        t.submit(
-            job_id,
-            extranonce2,
-            ntime,
-            nonce,
-            version_rolled,
-            version_base,
-        );
+        t.submit(job_id, extranonce2, ntime, nonce, version_rolled);
     }
 
     /// The pool for the next job (dual pool dithering; failover: the
@@ -2332,7 +2326,7 @@ mod tests {
     #[test]
     fn submit_needs_a_connection_and_errors_add_up() {
         let m = manager(true);
-        m.submit_share(0, c"1", c"00", 0, 0, 0, 0);
+        m.submit_share(0, c"1", c"00", 0, 0, 0);
         m.task(0).unwrap().pool_errors.store(2, Relaxed);
         m.task(1).unwrap().pool_errors.store(3, Relaxed);
         assert_eq!(m.pool_errors(), 5);

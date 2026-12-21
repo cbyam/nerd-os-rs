@@ -136,7 +136,6 @@ impl ResultEnv for Results {
         ntime: u32,
         nonce: u32,
         version_rolled: u32,
-        version: u32,
     ) {
         if let Some(m) = crate::pool::manager::get() {
             m.submit_share(
@@ -146,7 +145,6 @@ impl ResultEnv for Results {
                 ntime,
                 nonce,
                 version_rolled,
-                version,
             );
         }
     }

@@ -118,6 +118,17 @@ pub fn encode_frame(header: u8, data: &[u8]) -> Vec<u8> {
 
 pub const RESPONSE_LEN: usize = 11;
 
+/// The header version bits the chips roll: BIP-320's bits 13..28, all 16
+/// of them (register 0xA4 is written 0xffff).
+pub const ROLLED_BITS: u32 = 0x1fff_e000;
+
+/// The version a chip hashed: the bits it returns replace bits 13..28 of
+/// the job's version. OR (or XOR) with the job's version would keep (or
+/// flip) a bit the template already had set there (bitaxe #2041).
+pub fn rolled_version(job_version: u32, rolled: u32) -> u32 {
+    (job_version & !ROLLED_BITS) | (rolled & ROLLED_BITS)
+}
+
 /// `task_result` (`asic_driver.h`)
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -292,6 +303,36 @@ pub fn frequency_ramp(current: f32, target: f32) -> impl Iterator<Item = f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rolled_bits_replace_the_template_bits() {
+        // bitaxe #2041's vectors (the chip's counter in place: 1 is 0x2000)
+        for (job, rolled, version) in [
+            (0x2100_2004, 0x0000, 0x2000_0004),
+            (0x2100_2004, 0x2000, 0x2000_2004),
+            (0x2100_2004, 0x4000, 0x2000_4004),
+            (0x2000_2004, 0x4000, 0x2000_4004),
+            // a BIP-8/9 vote in bit 16 the chip rolled to 0
+            (0x2001_0004, 0x0000, 0x2000_0004),
+            (0x2001_0004, 0x2000, 0x2000_2004),
+            // the usual template: as OR gave it
+            (0x2000_0000, 0x2000, 0x2000_2000),
+        ] {
+            assert_eq!(rolled_version(job, rolled), version, "{job:08x} {rolled:x}");
+        }
+        // only bits 13..28 come from the chip
+        assert_eq!(rolled_version(0x2000_0004, 0xe000_1fff), 0x2000_0004);
+
+        // BIP-310: the pool rebuilds the version from the job's and the
+        // submitted bits; a XOR delta rebuilds 0x2001_2004 here
+        let (job, mask) = (0x2001_0004, 0x1fff_e000);
+        let version = rolled_version(job, 0x2000);
+        let bits = version & ROLLED_BITS;
+        assert_eq!(bits, 0x2000);
+        assert_eq!((job & !mask) | (bits & mask), version);
+        let delta = version ^ job;
+        assert_ne!((job & !mask) | (delta & mask), version);
+    }
 
     #[test]
     fn known_frames() {

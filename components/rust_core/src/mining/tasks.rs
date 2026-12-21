@@ -204,7 +204,6 @@ pub trait ResultEnv {
         ntime: u32,
         nonce: u32,
         version_rolled: u32,
-        version: u32,
     );
     /// Best difficulty and found block check.
     fn check_difficulty(&mut self, pool: c_int, difficulty: f64, nbits: u32, job_id: &[u8]);
@@ -274,7 +273,7 @@ impl ResultTask {
             return;
         };
         // the chips return the rolled bits only
-        let version = r.rolled_version | j.version;
+        let version = crate::mining::asic::rolled_version(j.version, r.rolled_version);
         let diff = nonce_difficulty(
             version,
             &j.prev_block_hash,
@@ -323,15 +322,7 @@ impl ResultTask {
         }
         // duplicates go to the pool too (and are counted as rejected there)
         if diff >= j.pool_diff as f64 {
-            env.submit_share(
-                j.pool_id,
-                job_id,
-                extranonce2,
-                j.ntime,
-                r.nonce,
-                version,
-                j.version,
-            );
+            env.submit_share(j.pool_id, job_id, extranonce2, j.ntime, r.nonce, version);
         }
         env.check_difficulty(j.pool_id, diff, j.target, j.job_id().to_bytes());
     }
@@ -428,7 +419,6 @@ mod tests {
             _ntime: u32,
             nonce: u32,
             version_rolled: u32,
-            _version: u32,
         ) {
             let id = job_id.to_string_lossy().into_owned();
             self.submitted.push((pool, id, nonce, version_rolled));
@@ -532,6 +522,41 @@ mod tests {
             assert_ne!(master.merkle_root, slave_2.merkle_root, "len {len}");
             assert_ne!(slave_1.merkle_root, slave_2.merkle_root, "len {len}");
         }
+    }
+
+    #[test]
+    fn a_template_bit_under_the_rolled_bits_is_replaced() {
+        let _g = fresh();
+        // a BIP-8/9 vote in bit 16, inside the bits the chips roll
+        let job = StandardJob {
+            job_id: 7,
+            version: 0x2001_0004,
+            merkle_root: [3; 32],
+            prev_hash: [4; 32],
+            ntime: 0x66f0_0000,
+            nbits: 0x1703_a30c,
+        };
+        jobs::sv2_standard(0, &job, false, 0x1fffe000, 0);
+        let mut env = Fake {
+            pool: Some(0),
+            ..Default::default()
+        };
+        let mut jt = JobTask::default();
+        assert!(jt.send_next(&mut env));
+        let id = env.sent.len() as u8 * 8;
+        let mut rt = ResultTask::default();
+        rt.handle(
+            &mut env,
+            TaskResult {
+                job_id: id,
+                nonce: 1,
+                rolled_version: 0x0000_2000,
+                ..Default::default()
+            },
+        );
+        // what the chip hashed: bit 16 rolled to 0, bit 13 to 1 (OR gave
+        // 0x2001_2004)
+        assert_eq!(env.submitted[0].3, 0x2000_2004);
     }
 
     #[test]

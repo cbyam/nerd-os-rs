@@ -41,6 +41,14 @@ and a comparison with the C firmware (the init log, `/api/system/info`):
   that announces no NTP server, the miner uses the public pool; and a DHCP
   renewal that changes the server while running.
 
+- **A template with version bits set in 13..28**: a rolled version now
+  replaces those bits instead of OR-ing (XOR on SV1 and the CAN slaves)
+  with them, as the chips hash it. With the usual 0x20000000 template the
+  version is the same as before, so that case is unchanged. Needs a pool
+  that sends such a version (a BIP-8/9 vote in those bits, for example a
+  regtest node with a test deployment there): shares are accepted on SV1
+  and SV2, and none go missing as low difficulty.
+
 ## Power and hardware faults
 
 - **TPS546 faults on the NerdAxe Gamma/Gaia**: tested on a Gaia (an

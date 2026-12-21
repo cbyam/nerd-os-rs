@@ -366,7 +366,7 @@ fn handle_nonce(slave_id: u8, nonce: u32, rolled_version: u32, job_id: u8) {
         );
         return;
     };
-    let version = rolled_version | j.version;
+    let version = crate::mining::asic::rolled_version(j.version, rolled_version);
     let diff = nonce_difficulty(
         version,
         &j.prev_block_hash,
@@ -395,7 +395,6 @@ fn handle_nonce(slave_id: u8, nonce: u32, rolled_version: u32, job_id: u8) {
                 j.ntime,
                 nonce,
                 version,
-                j.version,
             );
         }
     }
