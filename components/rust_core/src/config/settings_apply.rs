@@ -91,6 +91,9 @@ pub fn apply(w: &Write, applied: &mut Applied, pid_use_max: bool, s: &mut impl S
         ChipTrims => s.set_str(b"chip_trims", text),
         TuneMode => s.set_u16(b"tune_mode", u16v),
         TuneRestart if w.num != 0 => {
+            // the lock goes here, not in the tuner task: a restart sent
+            // before the task first looks would otherwise keep it
+            s.set_str(b"tune_lock", None);
             let g = s.get_u16(b"tune_gen", 0);
             s.set_u16(b"tune_gen", g.wrapping_add(1))
         }
@@ -228,7 +231,12 @@ mod tests {
         apply(&w(Setting::TuneRestart, 0, 0, None), &mut a, false, &mut r);
         assert_eq!(
             r.0,
-            ["tune_mode=u16:3", "chip_trims=s:0,-20", "tune_gen=u16:1"]
+            [
+                "tune_mode=u16:3",
+                "chip_trims=s:0,-20",
+                "tune_lock=s:NULL",
+                "tune_gen=u16:1"
+            ]
         );
     }
 

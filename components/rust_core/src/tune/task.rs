@@ -194,7 +194,7 @@ fn run() -> ! {
     let mut tuner: Option<Tuner> = None;
     let mut seen: Option<(Mode, u16)> = None;
     let mut was_running = true;
-    let mut last_saved: Option<Saved> = saved();
+    let mut last_saved: Option<Saved> = None;
     let mut last_phase = "";
     let (mut ghs, mut err) = (Vec::new(), Vec::new());
     loop {
@@ -202,12 +202,9 @@ fn run() -> ! {
         let now_ms = start.elapsed().as_millis() as u64;
         let want = (mode(), generation());
         if seen != Some(want) {
-            let (m, gen) = want;
-            if seen.is_some_and(|(_, g)| g != gen) {
-                // tuneRestart: forget the lock
-                config::set(b"tune_lock", crate::util::ajson::Json::Null);
-                last_saved = None;
-            }
+            let m = want.0;
+            // tuneRestart has already cleared the lock in the config
+            last_saved = saved();
             seen = Some(want);
             if m == Mode::Manual {
                 tuner = None;
