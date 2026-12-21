@@ -6,7 +6,7 @@
 //! `chipTrims`, the `locked` point (null before the first lock), `last`
 //! (what ended the last climb or caused the last back-off, or null),
 //! `progress` of the measurement under way (0 to 1), and `window`, the last
-//! stable measurement: hashrate, errors, efficiency (hashrate over what the
+//! stable measurement: hashrate, errors, hashRatio (hashrate over what the
 //! clocks should give), J/TH, maxima and a line per chip.
 
 use crate::http::json::Obj;
@@ -32,7 +32,7 @@ fn window(w: &Window) -> Obj {
     o.double("hashRate", w.ghs)
         .double("errorPct", w.err_pct)
         .double("worstChipErrorPct", w.worst_chip_pct)
-        .double("efficiency", w.eff)
+        .double("hashRatio", w.hash_ratio)
         .double("jPerTh", w.j_per_th())
         .float("power", w.pavg)
         .float("maxPower", w.pmax)
@@ -46,7 +46,7 @@ fn window(w: &Window) -> Obj {
             let mut o = Obj::new();
             o.double("hashRate", c.ghs)
                 .double("errorPct", c.err_pct)
-                .double("efficiency", c.eff);
+                .double("hashRatio", c.hash_ratio);
             o.into()
         })
         .collect();

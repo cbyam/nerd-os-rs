@@ -62,7 +62,7 @@ pub const WATCH_MAX_ERR_PCT: f64 = 2.0;
 pub const WATCH_WORST_CHIP_PCT: f64 = 3.0;
 /// Measured over expected hashrate below this is unstable: chips that
 /// drop work without reporting errors.
-pub const MIN_EFFICIENCY: f64 = 0.92;
+pub const MIN_HASH_RATIO: f64 = 0.92;
 /// Over a hard limit this long ends a measurement.
 pub const FAIL_MS: u64 = 10_000;
 /// The tuner never goes below the defaults by more than this.
@@ -237,8 +237,8 @@ pub struct Sample<'a> {
 pub struct ChipStat {
     pub ghs: f64,
     pub err_pct: f64,
-    /// Measured over what its clock should give.
-    pub eff: f64,
+    /// Measured over what its clock should give (not J/TH).
+    pub hash_ratio: f64,
 }
 
 /// A window's numbers.
@@ -247,7 +247,8 @@ pub struct Window {
     pub ghs: f64,
     pub err_pct: f64,
     pub worst_chip_pct: f64,
-    pub eff: f64,
+    /// Measured over expected hashrate.
+    pub hash_ratio: f64,
     pub tmax: f32,
     pub vrmax: f32,
     pub pmax: f32,
@@ -363,7 +364,7 @@ impl Measure {
                 ChipStat {
                     ghs: g,
                     err_pct: pct(g, e),
-                    eff: if x > 0.0 { g / x } else { 0.0 },
+                    hash_ratio: if x > 0.0 { g / x } else { 0.0 },
                 }
             })
             .collect();
@@ -381,7 +382,7 @@ impl Measure {
             ghs,
             err_pct: pct(ghs, err),
             worst_chip_pct: chips.iter().map(|c| c.err_pct).fold(0.0, f64::max),
-            eff: if expected > 0.0 { ghs / expected } else { 0.0 },
+            hash_ratio: if expected > 0.0 { ghs / expected } else { 0.0 },
             tmax: self.tmax,
             vrmax: self.vrmax,
             pmax: self.pmax,
@@ -487,7 +488,7 @@ impl Measure {
         let w = self.window();
         let bad = w.err_pct > self.max_err
             || w.worst_chip_pct > self.max_chip_err
-            || w.eff < MIN_EFFICIENCY;
+            || w.hash_ratio < MIN_HASH_RATIO;
         Some(Verdict {
             kind: if bad { Kind::Errors } else { Kind::Stable },
             w,
@@ -569,7 +570,7 @@ pub struct Tuner {
     /// Eco: the lowest J/TH so far, and steps clearly worse since.
     best_jth: f64,
     worse: u8,
-    /// Eco: the clock of the efficiency peak; a back-off climbs back to it.
+    /// Eco: the clock of the efficiency peak (lowest J/TH); a back-off climbs back to it.
     peak_mhz: Option<f32>,
     bumps: u8,
     /// The lowest clock that erred: never climbed to again.
@@ -901,11 +902,11 @@ impl Tuner {
                 continue;
             }
             let t = self.trims[i];
-            let weak = s.eff < WEAK_CHIP || s.err_pct > WORST_CHIP_PCT;
+            let weak = s.hash_ratio < WEAK_CHIP || s.err_pct > WORST_CHIP_PCT;
             let step = if weak {
                 (t - CHIP_STEP_MHZ >= -CHIP_MAX_DOWN_MHZ).then_some(-CHIP_STEP_MHZ)
             } else if raise
-                && s.eff >= STRONG_CHIP
+                && s.hash_ratio >= STRONG_CHIP
                 && s.err_pct < MAX_ERR_PCT
                 && t + CHIP_STEP_MHZ <= CHIP_MAX_UP_MHZ
                 && self.at.mhz + f32::from(t + CHIP_STEP_MHZ) <= self.board.max_mhz
@@ -973,7 +974,7 @@ impl Tuner {
             Kind::Stable => {
                 // a raised chip that went slow wastes its extra clock
                 let slow = (0..self.trims.len()).find(|&i| {
-                    self.trims[i] > 0 && w.chips.get(i).is_some_and(|c| c.eff < WEAK_CHIP)
+                    self.trims[i] > 0 && w.chips.get(i).is_some_and(|c| c.hash_ratio < WEAK_CHIP)
                 });
                 if let Some(i) = slow {
                     self.trims[i] = (self.trims[i] - CHIP_STEP_MHZ).max(0);

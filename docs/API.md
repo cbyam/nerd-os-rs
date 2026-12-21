@@ -426,7 +426,7 @@ Each step is measured for 5 minutes after a 2 minute warm-up. At the best step t
     "hashRate": 5662.0,
     "errorPct": 0.4,
     "worstChipErrorPct": 1.1,
-    "efficiency": 0.991,
+    "hashRatio": 0.991,
     "jPerTh": 16.45,
     "power": 93.2,
     "maxPower": 93.6,
@@ -434,7 +434,7 @@ Each step is measured for 5 minutes after a 2 minute warm-up. At the best step t
     "maxVrTemp": 50.1,
     "fanAvg": 92.5,
     "chips": [
-      { "hashRate": 1440.1, "errorPct": 0.1, "efficiency": 0.996 }
+      { "hashRate": 1440.1, "errorPct": 0.1, "hashRatio": 0.996 }
     ]
   }
 }
@@ -442,8 +442,8 @@ Each step is measured for 5 minutes after a 2 minute warm-up. At the best step t
 
 - `phase`: `fixed` (`default`), `climbing`, `trimming voltage`, `tuning chips`, `watching`.
 - `point`: the frequency and voltage it runs or is moving to; `locked`: the point it settled on (null before the first lock).
-- `last`: what ended the last climb or caused the last back-off (`thermal`, `power`, `errors`, `max clock`, `efficiency peak`, `chip errors`, `slow chip`), or null.
-- `window`: the last stable measurement; `efficiency` is the hashrate over what the clocks should give, per chip as well.
+- `last`: what ended the last climb or caused the last back-off (`thermal`, `power`, `errors`, `max clock`, `efficiency peak` (lowest J/TH, Eco), `chip errors`, `slow chip`), or null.
+- `window`: the last stable measurement; `hashRatio` is the hashrate over what the clocks should give (1.0 is every core working), per chip as well, and `jPerTh` the energy per terahash.
 
 ### Alerts (Webhook)
 
