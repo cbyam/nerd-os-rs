@@ -836,7 +836,7 @@
 }
 .nerd-asics__tuner nb-icon { font-size: 0.95rem; }
 /* gauges side by side, as many per row as fit: 1 chip to 12 */
-.nerd-asics__grid { justify-content: flex-start; gap: 1.25rem 1.5rem; }
+.nerd-asics__grid { justify-content: center; gap: 1.25rem 1.5rem; }
 .nerd-asic { flex: 0 0 104px; }
 .nerd-asic__line {
   font-size: 0.72rem;
