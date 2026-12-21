@@ -126,6 +126,12 @@ fn getters_on_random_documents() {
     rec.finish();
 }
 
+/// A byte string quoted and escaped as `CStr`'s `{:?}` printed it up to
+/// Rust 1.80: every byte outside printable ASCII as `\xNN`.
+fn q(b: &[u8]) -> String {
+    format!("\"{}\"", b.escape_ascii())
+}
+
 #[test]
 fn random_set_sequences() {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -144,33 +150,36 @@ fn random_set_sequences() {
         let mut ops = String::new();
         config::load(doc.as_bytes());
         for _ in 0..r.next() % 8 {
-            // as C strings (their `{:?}` is part of the golden outputs)
+            // as C strings, escaped as `CStr`'s `{:?}` did up to Rust 1.80
+            // (newer ones keep valid UTF-8): part of the golden outputs
             let key = CString::new(*r.pick(KEYS)).unwrap();
             let k = key.to_bytes();
+            let key = q(k);
             match r.next() % 5 {
                 0 => {
                     let v = CString::new(*r.pick(&strings)).unwrap();
                     config::set(k, Json::Str(v.to_bytes().to_vec()));
-                    ops += &format!("str {key:?} {v:?}\n");
+                    let v = q(v.to_bytes());
+                    ops += &format!("str {key} {v}\n");
                 }
                 1 => {
                     config::set(k, Json::Null);
-                    ops += &format!("null {key:?}\n");
+                    ops += &format!("null {key}\n");
                 }
                 2 => {
                     let v = r.next() as u16;
                     config::set(k, Json::Num(Num::U(v as u64)));
-                    ops += &format!("u16 {key:?} {v}\n");
+                    ops += &format!("u16 {key} {v}\n");
                 }
                 3 => {
                     let v = r.next() % 2 == 0;
                     config::set(k, Json::Bool(v));
-                    ops += &format!("bool {key:?} {v}\n");
+                    ops += &format!("bool {key} {v}\n");
                 }
                 _ => {
                     let v = r.next();
                     config::set(k, Json::Num(Num::U(v)));
-                    ops += &format!("u64 {key:?} {v}\n");
+                    ops += &format!("u64 {key} {v}\n");
                 }
             }
         }
