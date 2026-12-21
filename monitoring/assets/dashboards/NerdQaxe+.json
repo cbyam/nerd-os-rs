@@ -496,7 +496,7 @@
               }
             ]
           },
-          "unit": "W/TH"
+          "unit": "J/TH"
         },
         "overrides": []
       },
@@ -533,7 +533,7 @@
           "refId": "A"
         }
       ],
-      "title": "Efficient W/TH",
+      "title": "Efficiency J/TH",
       "type": "gauge"
     },
     {
@@ -986,7 +986,7 @@
           "refId": "B"
         }
       ],
-      "title": "Efficiency W/TH",
+      "title": "Efficiency J/TH",
       "type": "timeseries"
     },
     {

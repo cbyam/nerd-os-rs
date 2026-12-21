@@ -667,7 +667,7 @@ nb-card-header{
 
 .pool-tile-details__allocpct{
   font-weight: 700;
-  /* Match J/Th unit color */
+  /* Match J/TH unit color */
   color: var(--unit-in-fill-color, var(--unit-color));
   font-size: inherit;
   line-height: 1;
@@ -953,7 +953,7 @@ nb-card-header{
 .pool-summary-square__hashrate-split-pct{
   /* 1.05rem parent -> 15px unit target */
   font-size: 0.8929em;
-  /* Match J/Th unit color */
+  /* Match J/TH unit color */
   color: var(--unit-in-fill-color, var(--unit-color));
   opacity: 1;
 }
@@ -1744,7 +1744,7 @@ nb-card-header{
   line-height: 1;
 }
 
-/* In-bar units should match the J/Th unit tone */
+/* In-bar units should match the J/TH unit tone */
 .power-bar .unit{
   color: var(--unit-in-fill-color, var(--unit-color));
 }

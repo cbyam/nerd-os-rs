@@ -507,11 +507,11 @@
 
                   <!-- Efficiency square (spans the height of the 3 bars) -->
                   <div class="power-watt-box" role="img"
-                       [attr.aria-label]="('HOME.EFFICIENCY' | translate) + ': ' + (info.power.watts / (info.performance.hashRate / 1000) | number: '1.2-2') + ' J/Th'">
+                       [attr.aria-label]="('HOME.EFFICIENCY' | translate) + ': ' + (info.power.watts / (info.performance.hashRate / 1000) | number: '1.2-2') + ' J/TH'">
                     <div class="power-watt-box__inner">
                       <div class="power-watt-box__label-top">{{ 'HOME.EFFICIENCY' | translate }}</div>
                       <div class="power-watt-box__value">
-                        {{ info.power.watts / (info.performance.hashRate / 1000) | number: '1.2-2' }}<span class="unit">&nbsp;J/Th</span>
+                        {{ info.power.watts / (info.performance.hashRate / 1000) | number: '1.2-2' }}<span class="unit">&nbsp;J/TH</span>
                       </div>
                     </div>
                   </div>
