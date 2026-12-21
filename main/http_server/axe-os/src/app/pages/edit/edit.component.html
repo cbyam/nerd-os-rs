@@ -55,6 +55,28 @@
                     <h6 class="m-0">{{ 'SETTINGS.ASIC_SETTINGS' | translate }}</h6>
                     <app-advanced-toggle (advancedToggled)="setDevToolsOpen($event)"></app-advanced-toggle>
                 </div>
+                <ng-container *ngIf="hasTuner">
+                    <div class="form-row">
+                        <label for="tuneMode" class="form-label">{{ 'TUNER.MODE' | translate }}:</label>
+                        <div class="form-control-wrapper">
+                            <nb-select id="tuneMode" formControlName="tuneMode">
+                                <nb-option *ngFor="let m of tuneModes" [value]="m">{{ 'TUNER.MODE_' + (m | uppercase) |
+                                    translate }}</nb-option>
+                            </nb-select>
+                        </div>
+                    </div>
+                    <p class="tuner-hint" *ngIf="tunerDrives">{{ 'TUNER.HINT_' + (form.controls['tuneMode'].value | uppercase) | translate }}</p>
+                    <div class="tuner-status" *ngIf="tunerStatusShown && tuner as t">
+                        <span>{{ 'TUNER.PHASE.' + (t.phase ?? 'fixed').replace(' ', '_').toUpperCase() | translate }}<ng-container
+                                *ngIf="t.phase === 'climbing' && t.progress != null"> ({{ t.progress * 100 | number:'1.0-0' }} %)</ng-container></span>
+                        <span *ngIf="t.point">{{ t.point.frequency | number:'1.0-1' }} MHz / {{ t.point.coreVoltage }} mV</span>
+                        <span *ngIf="t.window">{{ t.window.jPerTh | number:'1.1-1' }} J/TH</span>
+                        <span *ngIf="t.locked">{{ 'TUNER.LOCKED' | translate }}: {{ t.locked.frequency | number:'1.0-1' }} MHz / {{ t.locked.coreVoltage }} mV</span>
+                        <span *ngIf="t.last">{{ 'TUNER.LAST' | translate }}: {{ t.last }}</span>
+                        <button *ngIf="t.mode !== 'default'" nbButton size="tiny" status="basic" type="button"
+                            (click)="restartTuner()" [nbTooltip]="'TUNER.RESTART_HINT' | translate">{{ 'TUNER.RESTART' | translate }}</button>
+                    </div>
+                </ng-container>
                 <ng-container *ngIf="supportLevel === 0">
                     <div class="form-row">
                         <label for="frequency" class="form-label">{{ 'SETTINGS.FREQUENCY' | translate }}:</label>

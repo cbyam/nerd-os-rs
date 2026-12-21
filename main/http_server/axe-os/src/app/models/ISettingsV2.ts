@@ -1,3 +1,4 @@
+import { TuneMode } from './ITuner';
 import { eASICModel } from './enum/eASICModel';
 
 export interface ISettingsV2FanPid {
@@ -53,6 +54,9 @@ export interface ISettingsV2 {
     defaultVrFrequency: number;
     ecoFrequency?: number;
     ecoCoreVoltage?: number;
+    /** the tuner's mode (absent on firmware without the tuner) */
+    tuneMode?: TuneMode;
+    chipTrims?: number[];
     frequencyOptions: number[];
     voltageOptions: number[];
     absMinCoreVoltage: number;

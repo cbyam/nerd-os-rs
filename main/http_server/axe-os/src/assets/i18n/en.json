@@ -672,6 +672,29 @@
     "APPLY_FAILED": "Applying the profile failed",
     "INVALID": "Some values are invalid, the profile was not saved",
     "UNAPPLIED": "Not applied yet: Save or Apply puts these values on the miner",
-    "HELP": "A profile stores frequency, core voltage and the fan settings (not the pools). \"+\" saves the values entered below as a new profile without applying them; applying one takes effect without a restart, e.g. faster with a solar surplus or quieter at night. Home automation (no OTP): POST /api/v2/profiles/apply {\"id\": n}"
+    "HELP": "A profile stores frequency, core voltage, the tuning mode and the fan settings (not the pools). A profile with a frequency or voltage but no tuning mode sets the tuning to Manual. \"+\" saves the values entered below as a new profile without applying them; applying one takes effect without a restart, e.g. Max with a solar surplus or Eco and quieter at night. Home automation (no OTP): POST /api/v2/profiles/apply {\"id\": n}"
+  },
+  "TUNER": {
+    "MODE": "Tuning",
+    "MODE_MANUAL": "Manual",
+    "MODE_DEFAULT": "Default (stock)",
+    "MODE_ECO": "Eco (best J/TH)",
+    "MODE_MAX": "Max (highest hashrate)",
+    "HINT_DEFAULT": "The tuner runs the board's default frequency and voltage. The values below are kept for Manual.",
+    "HINT_ECO": "The tuner climbs from the defaults while the energy per terahash falls, then lowers the voltage. The values below are kept for Manual.",
+    "HINT_MAX": "The tuner climbs until the fans, the heat or the power limit stop it. The values below are kept for Manual.",
+    "PHASE": {
+      "FIXED": "Default values",
+      "CLIMBING": "Climbing",
+      "TRIMMING_VOLTAGE": "Lowering the voltage",
+      "TUNING_CHIPS": "Tuning each chip",
+      "WATCHING": "Watching"
+    },
+    "LOCKED": "Locked",
+    "LAST": "Last stop",
+    "RESTART": "Tune again",
+    "RESTART_HINT": "Forget the locked point and search again from the start",
+    "RESTARTED": "The tuner starts again",
+    "RESTART_FAILED": "Restarting the tuner failed"
   }
 }

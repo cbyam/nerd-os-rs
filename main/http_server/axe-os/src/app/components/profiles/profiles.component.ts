@@ -79,6 +79,7 @@ export class ProfilesComponent implements OnInit {
     return {
       frequency: c.frequency,
       coreVoltage: c.coreVoltage,
+      ...(c.tuneMode ? { tuneMode: c.tuneMode } : {}),
       fans: (c.fans ?? []).map(f => ({
         mode: f.mode, manualSpeed: f.manualSpeed, minSpeed: f.minSpeed, overheatTemp: f.overheatTemp,
         pid: { targetTemp: f.pid.targetTemp, p: f.pid.p, i: f.pid.i, d: f.pid.d },

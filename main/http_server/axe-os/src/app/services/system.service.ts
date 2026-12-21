@@ -15,6 +15,7 @@ import { IInfluxDB } from '../models/IInfluxDB';
 import { IUpdateStatus } from '../models/IUpdateStatus';
 import { HttpHeaders } from '@angular/common/http';
 import { IProfile, IProfiles } from '../models/IProfiles';
+import { ITuner } from '../models/ITuner';
 
 const defaultInfo: ISystemInfo = {
   flipscreen: 0,
@@ -225,6 +226,10 @@ export class SystemService {
     let headers = new HttpHeaders();
     if (totp) headers = headers.set('X-TOTP', totp);
     return this.httpClient.patch(`${uri}/api/v2/settings`, update, { headers });
+  }
+
+  public getTuner(uri: string = ''): Observable<ITuner> {
+    return this.httpClient.get<ITuner>(`${uri}/api/v2/tuner`);
   }
 
   public getProfiles(uri: string = ''): Observable<IProfiles> {

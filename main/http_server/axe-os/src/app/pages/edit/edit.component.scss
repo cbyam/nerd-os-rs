@@ -403,3 +403,21 @@
     margin-bottom: 1rem;
   }
 }
+
+.tuner-hint {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  margin: -0.25rem 0 0.5rem;
+}
+
+.tuner-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  font-size: 0.85rem;
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.25rem;
+  background: var(--background-basic-color-2);
+}

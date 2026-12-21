@@ -672,6 +672,29 @@
     "APPLY_FAILED": "Anwenden des Profils fehlgeschlagen",
     "INVALID": "Einige Werte sind ungültig, das Profil wurde nicht gespeichert",
     "UNAPPLIED": "Noch nicht angewendet: Speichern oder Anwenden überträgt diese Werte auf den Miner",
-    "HELP": "Ein Profil speichert Frequenz, Kernspannung und die Lüftereinstellungen (nicht die Pools). \"+\" speichert die unten eingegebenen Werte als neues Profil, ohne sie anzuwenden; das Anwenden wirkt ohne Neustart, z. B. schneller bei PV-Überschuss oder leiser in der Nacht. Hausautomation (ohne OTP): POST /api/v2/profiles/apply {\"id\": n}"
+    "HELP": "Ein Profil speichert Frequenz, Kernspannung, den Tuning-Modus und die Lüftereinstellungen (nicht die Pools). Ein Profil mit Frequenz oder Spannung, aber ohne Tuning-Modus stellt das Tuning auf Manuell. \"+\" speichert die unten eingegebenen Werte als neues Profil, ohne sie anzuwenden; das Anwenden wirkt ohne Neustart, z. B. Max bei PV-Überschuss oder Eco und leiser in der Nacht. Hausautomation (ohne OTP): POST /api/v2/profiles/apply {\"id\": n}"
+  },
+  "TUNER": {
+    "MODE": "Tuning",
+    "MODE_MANUAL": "Manuell",
+    "MODE_DEFAULT": "Standard (ab Werk)",
+    "MODE_ECO": "Eco (beste J/TH)",
+    "MODE_MAX": "Max (höchste Hashrate)",
+    "HINT_DEFAULT": "Der Tuner nutzt Standardfrequenz und -spannung der Platine. Die Werte unten bleiben für Manuell gespeichert.",
+    "HINT_ECO": "Der Tuner steigert von den Standardwerten aus, solange die Energie pro Terahash sinkt, und senkt dann die Spannung. Die Werte unten bleiben für Manuell gespeichert.",
+    "HINT_MAX": "Der Tuner steigert, bis Lüfter, Temperatur oder Leistungsgrenze ihn stoppen. Die Werte unten bleiben für Manuell gespeichert.",
+    "PHASE": {
+      "FIXED": "Standardwerte",
+      "CLIMBING": "Steigert",
+      "TRIMMING_VOLTAGE": "Senkt die Spannung",
+      "TUNING_CHIPS": "Stimmt jeden Chip ab",
+      "WATCHING": "Überwacht"
+    },
+    "LOCKED": "Festgelegt",
+    "LAST": "Letzter Stopp",
+    "RESTART": "Neu abstimmen",
+    "RESTART_HINT": "Den festgelegten Punkt vergessen und von vorn suchen",
+    "RESTARTED": "Der Tuner beginnt von vorn",
+    "RESTART_FAILED": "Neustart des Tuners fehlgeschlagen"
   }
 }

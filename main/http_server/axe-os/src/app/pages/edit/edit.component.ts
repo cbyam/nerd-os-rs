@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Input, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { switchMap, startWith, tap, catchError, of, EMPTY, Observable, ReplaySubject } from 'rxjs';
+import { switchMap, startWith, tap, catchError, of, EMPTY, Observable, ReplaySubject, Subscription, timer } from 'rxjs';
 import { LoadingService } from '../../services/loading.service';
 import { SystemService } from '../../services/system.service';
 import { eASICModel } from '../../models/enum/eASICModel';
@@ -13,6 +13,7 @@ import { ActivatedRoute } from '@angular/router';
 import { IStratum } from 'src/app/models/IStratum';
 import { ISettingsV2, ISettingsV2Fan } from '../../models/ISettingsV2';
 import { IProfileSettings } from '../../models/IProfiles';
+import { ITuner, TuneMode, TUNE_MODES } from '../../models/ITuner';
 
 // A pool host without a port: a hostname, an IPv4 address, or an IPv6
 // address (optionally in brackets). A single colon means host:port.
@@ -25,8 +26,15 @@ enum SupportLevel { Safe = 0, Advanced = 1, Pro = 2 }
   templateUrl: './edit.component.html',
   styleUrls: ['./edit.component.scss']
 })
-export class EditComponent implements OnInit {
+export class EditComponent implements OnInit, OnDestroy {
   public supportLevel: SupportLevel = SupportLevel.Safe;
+
+  /** the firmware has the tuner (its settings report `tuneMode`) */
+  public hasTuner = false;
+  public readonly tuneModes = TUNE_MODES;
+  /** what the tuner does now (GET /api/v2/tuner, polled while the page is open) */
+  public tuner: ITuner | null = null;
+  private tunerPoll?: Subscription;
 
   public form!: FormGroup;
 
@@ -169,6 +177,57 @@ export class EditComponent implements OnInit {
     this.loadSettings();
   }
 
+  ngOnDestroy(): void {
+    this.tunerPoll?.unsubscribe();
+  }
+
+  /** Polls the tuner every 10 s (it moves in steps of minutes). */
+  private pollTuner(): void {
+    this.tunerPoll?.unsubscribe();
+    if (!this.hasTuner) return;
+    this.tunerPoll = timer(0, 10000).pipe(
+      switchMap(() => this.systemService.getTuner(this.uri).pipe(catchError(() => of(null)))),
+    ).subscribe(t => this.tuner = t);
+  }
+
+  /** The tuner sets frequency and voltage (the form's mode is not manual). */
+  public get tunerDrives(): boolean {
+    return this.hasTuner && this.form?.controls['tuneMode']?.value !== 'manual';
+  }
+
+  /** The tuner status belongs to the mode picked in the form (not yet one
+   * picked but unsaved). */
+  public get tunerStatusShown(): boolean {
+    // no phase yet: the tuner task has not taken its first sample
+    return !!this.tuner?.phase && this.tuner.mode !== 'manual' && this.form?.controls['tuneMode']?.value === this.tuner.mode;
+  }
+
+  /** "Tune again": forget the lock and search again (OTP like any setting). */
+  public restartTuner(): void {
+    this.otpAuth.ensureOtp$(
+      this.uri,
+      this.translate.instant('SECURITY.OTP_TITLE'),
+      this.translate.instant('SECURITY.OTP_HINT'),
+    ).pipe(
+      switchMap(({ totp }: EnsureOtpResult) => this.systemService.updateSettingsV2(this.uri, { tuneRestart: true }, totp)),
+      switchMap(() => this.systemService.getTuner(this.uri)),
+    ).subscribe({
+      next: t => {
+        this.tuner = t;
+        this.toastrService.success(this.translate.instant('TUNER.RESTARTED'), this.translate.instant('COMMON.SUCCESS'));
+      },
+      error: () => this.toastrService.danger(this.translate.instant('TUNER.RESTART_FAILED'), this.translate.instant('COMMON.ERROR')),
+    });
+  }
+
+  /** Frequency and voltage are read-only while the tuner sets them. */
+  private updateTuneFieldStates(): void {
+    for (const name of ['frequency', 'coreVoltage']) {
+      const c = this.form.controls[name];
+      if (this.tunerDrives) c.disable({ emitEvent: false }); else c.enable({ emitEvent: false });
+    }
+  }
+
   /** Loads the device's settings into the form (again after a profile was applied). */
   public loadSettings(): void {
     this.systemService.getSettingsV2(this.uri)
@@ -186,6 +245,7 @@ export class EditComponent implements OnInit {
         this.hasCanExtension = !!info.can.hasExtension;
 
         this.asicModel = info.asicModel;
+        this.hasTuner = info.tuneMode !== undefined;
 
         this.defaultFrequency = info.defaultFrequency ?? 0;
         this.defaultCoreVoltage = info.defaultCoreVoltage ?? 0;
@@ -281,6 +341,7 @@ export class EditComponent implements OnInit {
 
           coreVoltage: [info.coreVoltage, [Validators.min(info.absMinCoreVoltage || 1005), Validators.max(info.absMaxCoreVoltage || 1400), Validators.required]],
           frequency: [info.frequency, [Validators.required]],
+          tuneMode: [info.tuneMode ?? 'manual'],
           jobInterval: [info.jobInterval, [Validators.required]],
           stratumDifficulty: [info.stratumDifficulty, [Validators.required, Validators.min(1)]],
 
@@ -359,9 +420,14 @@ export class EditComponent implements OnInit {
           .pipe(startWith(this.form.controls['fan1Mode'].value))
           .subscribe(() => this.updateFan1FieldStates());
 
+        this.form.controls['tuneMode'].valueChanges
+          .pipe(startWith(this.form.controls['tuneMode'].value))
+          .subscribe(() => this.updateTuneFieldStates());
+
         this.updatePIDFieldStates();
         this.updateFan1FieldStates();
         this.savedProfile = this.profileKey(this.formProfile());
+        this.pollTuner();
 
         // the usual port with the protocol: a node's RPC (8332) or Stratum
         // (3333), unless one was entered by hand
@@ -505,7 +571,12 @@ export class EditComponent implements OnInit {
   /** The profile settings of the form's values. */
   private formProfile(): IProfileSettings {
     const f = this.form.getRawValue();
-    return { frequency: f.frequency, coreVoltage: f.coreVoltage, fans: this.fansOf(f) };
+    return {
+      frequency: f.frequency,
+      coreVoltage: f.coreVoltage,
+      ...(this.hasTuner ? { tuneMode: f.tuneMode as TuneMode } : {}),
+      fans: this.fansOf(f),
+    };
   }
 
   /** Profile settings as a string to compare, numbers typed in as text included. */
@@ -514,6 +585,7 @@ export class EditComponent implements OnInit {
     return JSON.stringify({
       frequency: n(s.frequency),
       coreVoltage: n(s.coreVoltage),
+      tuneMode: s.tuneMode ?? 'manual',
       fans: (s.fans ?? []).map(f => ({
         mode: n(f.mode), manualSpeed: n(f.manualSpeed), minSpeed: n(f.minSpeed), overheatTemp: n(f.overheatTemp),
         pid: [n(f.pid?.targetTemp), n(f.pid?.p), n(f.pid?.i), n(f.pid?.d)],
@@ -533,6 +605,11 @@ export class EditComponent implements OnInit {
     };
     set('frequency', s.frequency);
     set('coreVoltage', s.coreVoltage);
+    // as the miner applies it: numbers without a mode mean manual
+    if (this.hasTuner) {
+      const numbers = s.frequency != null || s.coreVoltage != null;
+      set('tuneMode', s.tuneMode ?? (numbers ? 'manual' : null));
+    }
     const names = [
       ['autofanspeed', 'manualFanSpeed', 'overheat_temp', 'pidTargetTemp', 'pidP', 'pidI', 'pidD', 'pidMinSpeed'],
       ['fan1Mode', 'fan1ManualSpeed', 'fan1OverheatTemp', 'fan1PidTargetTemp', 'fan1PidP', 'fan1PidI', 'fan1PidD', 'fan1PidMinSpeed'],
@@ -605,6 +682,7 @@ export class EditComponent implements OnInit {
       // ASIC
       frequency: f.frequency,
       coreVoltage: f.coreVoltage,
+      ...(this.hasTuner ? { tuneMode: f.tuneMode } : {}),
       vrFrequency: f.vrFrequency,
       jobInterval: f.jobInterval,
       stratumDifficulty: f.stratumDifficulty,
