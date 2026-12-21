@@ -52,9 +52,6 @@ const TICK_MS: u32 = 30;
 const LONGPRESS_MS: i64 = 5000;
 
 const SPLASH1_MS: i64 = 3000;
-#[cfg(any(board = "NERDQX", board = "Q1370", board = "Q1373"))]
-const SPLASH2_MS: i64 = 5000;
-#[cfg(not(any(board = "NERDQX", board = "Q1370", board = "Q1373")))]
 const SPLASH2_MS: i64 = 3000;
 
 /// the "Turning screen off..." countdown (s)
