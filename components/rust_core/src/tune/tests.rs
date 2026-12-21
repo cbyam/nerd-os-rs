@@ -16,6 +16,7 @@ const B: Board = Board {
     min_mv: 1050,
     max_mv: 1400,
     chip_hot_c: 67.0,
+    fan_target_c: 0.0,
     vr_hot_c: 67.0,
     max_pin_w: 100.0,
     min_vin: 11.0,
@@ -39,11 +40,19 @@ struct Bench {
     room: f32,
     work: bool,
     moves: Vec<Move>,
+    /// A fan PID's target: the chips sit there (give or take its
+    /// wobble) until the fans run out.
+    pid: Option<f32>,
 }
 
 impl Bench {
     fn new(m: Mode, saved: Option<Saved>) -> Self {
-        let t = Tuner::new(m, B, saved);
+        Self::on(m, B, saved)
+    }
+
+    fn on(m: Mode, board: Board, saved: Option<Saved>) -> Self {
+        let pid = (board.fan_target_c > 0.0).then_some(board.fan_target_c);
+        let t = Tuner::new(m, board, saved);
         let at = t.start();
         Self {
             now: 0,
@@ -54,6 +63,7 @@ impl Bench {
             room: 0.0,
             work: true,
             moves: Vec::new(),
+            pid,
         }
     }
 
@@ -62,7 +72,19 @@ impl Bench {
     }
 
     fn chip_c(&self) -> f32 {
-        63.5 + (self.mhz() - 600.0) * 0.027 + self.room
+        let free = 63.5 + (self.mhz() - 600.0) * 0.027 + self.room;
+        match self.pid {
+            // ±0.15 °C of PID wobble; past full fans the heat shows
+            Some(t) => {
+                let wobble = if (self.now / 7000) % 2 == 0 {
+                    0.15
+                } else {
+                    -0.15
+                };
+                t + wobble + (self.free_fan_pct() - 100.0).max(0.0) / 10.0
+            }
+            None => free,
+        }
     }
 
     fn pin_w(&self) -> f32 {
@@ -71,8 +93,12 @@ impl Bench {
         (79.0 + (self.mhz() - 600.0) * 0.15) * v * v
     }
 
+    fn free_fan_pct(&self) -> f32 {
+        60.0 + (self.mhz() - 600.0) * 0.35 + self.room * 3.0
+    }
+
     fn fan_pct(&self) -> f32 {
-        (60.0 + (self.mhz() - 600.0) * 0.35 + self.room * 3.0).clamp(20.0, 100.0)
+        self.free_fan_pct().clamp(20.0, 100.0)
     }
 
     /// (hashrate, errors) of chip `i`.
@@ -170,6 +196,64 @@ fn eco_stops_at_the_efficiency_peak_without_adding_voltage() {
     let locked = s.locked.unwrap();
     assert!(locked.mhz <= 637.5, "{locked:?}");
     assert!(locked.mv < 1150, "{locked:?}");
+}
+
+/// The rev7: its fan PID holds the chips at 65 °C, 5 °C under the 70 °C
+/// overheat cut-off, so the hot limit is 67 °C.
+const REV7: Board = Board {
+    chip_hot_c: 67.0,
+    fan_target_c: 65.0,
+    ..B
+};
+
+#[test]
+fn a_pid_target_is_not_a_thermal_limit() {
+    let g = goal(Mode::Eco, &REV7).unwrap();
+    assert_eq!(
+        g.chip_c, 66.0,
+        "1 °C over the target, not 3 °C under the limit"
+    );
+    assert!(g.hard_chip_c > g.chip_c && g.hard_chip_c <= REV7.chip_hot_c);
+    // without a PID, or with one well under the limit, nothing changes
+    assert_eq!(goal(Mode::Eco, &B).unwrap().chip_c, 64.0);
+    let low = Board {
+        fan_target_c: 55.0,
+        ..REV7
+    };
+    assert_eq!(goal(Mode::Eco, &low).unwrap().chip_c, 64.0);
+    assert_eq!(goal(Mode::Max, &REV7).unwrap().chip_c, 66.0);
+}
+
+#[test]
+fn eco_climbs_while_a_pid_holds_the_chips_at_its_target() {
+    let mut b = Bench::on(Mode::Eco, REV7, None);
+    b.room = -5.0; // fans at 45 % at 600 MHz: room to climb
+    b.run(8 * 3600);
+    let s = b.t.status();
+    assert_eq!(s.phase, "watching");
+    // the bench's J/TH rises with the clock from 600 MHz: Eco measures two
+    // clearly worse steps past it and comes back, instead of stopping at
+    // its first step for being at the PID's target
+    assert_eq!(s.last, Some("efficiency peak"), "{:?}", b.moves.last());
+    assert!(
+        b.moves.iter().any(|m| m.point.mhz >= 625.0),
+        "{:?}",
+        b.moves
+    );
+    assert_eq!(s.locked.unwrap().mhz, B.defaults.mhz);
+}
+
+#[test]
+fn max_stops_where_a_pid_runs_out_of_fan() {
+    let mut b = Bench::on(Mode::Max, REV7, None);
+    b.room = -5.0;
+    b.run(8 * 3600);
+    let s = b.t.status();
+    assert_eq!(s.last, Some("thermal"), "{:?}", b.moves.last());
+    // 97 % of the fans is about 720 MHz here
+    let locked = s.locked.unwrap();
+    assert!(locked.mhz >= 700.0 && locked.mhz <= 725.0, "{locked:?}");
+    assert!(b.fan_pct() <= 97.0 && b.chip_c() < REV7.chip_hot_c);
 }
 
 #[test]

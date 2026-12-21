@@ -35,6 +35,11 @@
 //! climbs again, but never to a clock that erred; on `Eco` it only climbs
 //! back to the efficiency peak it found.
 //!
+//! Where a fan PID holds the chips at a target, the chips sit at that
+//! target whatever the clock until the fans run out, so the chip
+//! temperature limits never fall below 1 °C over it (and stay 1 °C under
+//! the fans' limit): fan duty and power say how much room is left.
+//!
 //! A measurement fails early on 10 s in a row over a hard limit: the chip
 //! or regulator temperature, the input power, or the supply voltage
 //! sagging toward the board's minimum. A missing temperature counts as too
@@ -71,6 +76,8 @@ pub const FLOOR_BELOW_MHZ: f32 = 100.0;
 pub const TRIM_BELOW_MV: u16 = 50;
 /// The supply may sag this close to the board's minimum, no closer.
 pub const VIN_MARGIN_V: f32 = 0.25;
+/// Over a fan PID's target, what still counts as the PID holding it.
+pub const HELD_MARGIN_C: f32 = 1.0;
 /// Eco: a J/TH difference smaller than this share is window noise.
 pub const EFF_MARGIN: f64 = 0.01;
 /// Eco: the climb ends after this many clearly worse steps.
@@ -147,6 +154,8 @@ pub struct Board {
     /// Where the fans stop holding the chips (PID target plus a margin,
     /// under the overheat cut-off).
     pub chip_hot_c: f32,
+    /// The fan PID's chip temperature target, 0 for none.
+    pub fan_target_c: f32,
     pub vr_hot_c: f32,
     /// The board's input power limit.
     pub max_pin_w: f32,
@@ -181,6 +190,9 @@ impl Board {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Goal {
     chip_c: f32,
+    /// Chip temperatures up to this are the fan PID holding its target
+    /// (`f32::MIN` without a PID).
+    held_c: f32,
     vr_c: f32,
     pin_w: f32,
     fan_pct: f32,
@@ -198,12 +210,19 @@ fn goal(m: Mode, b: &Board) -> Option<Goal> {
         Mode::Max => (1.0, 0.95, 97.0),
     };
     let pin_w = b.max_pin_w * share;
+    let held_c = if b.fan_target_c > 0.0 {
+        (b.fan_target_c + HELD_MARGIN_C).min(b.chip_hot_c - 1.0)
+    } else {
+        f32::MIN
+    };
+    let chip_c = (b.chip_hot_c - below_c).max(held_c);
     Some(Goal {
-        chip_c: b.chip_hot_c - below_c,
+        chip_c,
+        held_c,
         vr_c: b.vr_hot_c - below_c,
         pin_w,
         fan_pct,
-        hard_chip_c: b.chip_hot_c.min(b.chip_hot_c - below_c + 2.0),
+        hard_chip_c: b.chip_hot_c.min(chip_c + 2.0),
         hard_vr_c: b.vr_hot_c.min(b.vr_hot_c - below_c + 2.0),
         hard_pin_w: (b.max_pin_w * 0.98).min(pin_w + b.max_pin_w * 0.05),
         min_vin: b.min_vin + VIN_MARGIN_V,
@@ -876,7 +895,7 @@ impl Tuner {
         };
         let w = &v.w;
         if matches!(v.kind, Kind::Thermal | Kind::Power)
-            || w.tmax > g.chip_c - 1.0
+            || w.tmax > (g.chip_c - 1.0).max(g.held_c)
             || w.vrmax > g.vr_c - 1.0
             || w.fan_avg > g.fan_pct - 2.0
             || w.pmax > g.pin_w * 0.98
@@ -984,7 +1003,7 @@ impl Tuner {
                 let up = self.at.mhz + STEP_MHZ;
                 // power grows about with the clock: a step up has to fit
                 let step_w = w.pmax * STEP_MHZ / self.at.mhz;
-                let room = w.tmax < g.chip_c - 2.0
+                let room = w.tmax < (g.chip_c - 2.0).max(g.held_c)
                     && w.vrmax < g.vr_c - 2.0
                     && w.fan_avg < g.fan_pct - 5.0
                     && w.pmax + step_w < g.pin_w

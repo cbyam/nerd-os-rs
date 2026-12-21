@@ -411,6 +411,8 @@ What the tuner is doing. `mode` is always there; the rest only while a mode othe
 - `eco` climbs from the defaults in 12.5 MHz steps while the joules per terahash fall, without adding voltage.
 - `max` climbs from the saved frequency (or the defaults, if higher) until 1 °C under where the fans run out, 97 % fan duty or 95 % of the power limit, adding up to four 10 mV steps where errors appear.
 
+Where the first fan channel (`fans[0]`) runs its PID, the chips sit at its target until the fans run out, so neither mode counts a chip temperature up to 1 °C over that target as a limit (as long as that stays 1 °C under where the fans run out); fan duty and power tell the room left.
+
 Each step is measured for 5 minutes after a 2 minute warm-up. At the best step the voltage comes down while the hashrate holds. Then each chip: one under 97 % of its clock's hashrate (cores failing) goes down 10 MHz, and on `max` one at 98.5 % or better goes up 10 MHz. Then the tuner watches 10 minutes at a time, backs off a step when it runs too hot, draws too much, errs or the supply sags, and (on `max`) climbs again with room to spare. The lock survives a reboot.
 
 ```json

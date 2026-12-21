@@ -118,6 +118,12 @@ fn board() -> Board {
         min_mv: b.abs_min_voltage_mv as u16,
         max_mv: b.abs_max_voltage_mv as u16,
         chip_hot_c,
+        // only a PID that runs holds the chips at its target
+        fan_target_c: if b.fan_mode[0] == crate::power::fan_control::MODE_PID as c_int {
+            pid.max(0.0)
+        } else {
+            0.0
+        },
         vr_hot_c: vr_cut - 3.0,
         max_pin_w: b.max_pin,
         min_vin: b.min_vin,

@@ -65,7 +65,10 @@ and a comparison with the C firmware (the init log, `/api/system/info`):
 - **The tuner's Eco and Default modes, and Max to its end.** Max ran on a
   NerdQAxe++ rev6 through a climb and into the voltage trim; the per-chip
   rounds, the watch, a back-off on a warm day and a resume after a reboot
-  are covered by host tests only. Eco and Default have not run on hardware.
+  are covered by host tests only. Eco climbs on a NerdQAxe++ rev7 whose fan
+  PID holds the chips at 65 °C (it stopped at its first step before the
+  tuner knew the PID target); its end, and Default, have not run on
+  hardware.
 - **The tuner on the Nexus S1**, and on boards without a VR temperature
   sensor (it reads 0 °C there and is treated as no limit).
 
