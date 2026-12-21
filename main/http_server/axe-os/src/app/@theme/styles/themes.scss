@@ -266,3 +266,8 @@ $nb-themes: nb-register-theme((
   menu-item-icon-active-color: #2f81f7,
   sidebar-menu-item-highlight-color: #2f81f7,
 ), gaia-dark, gaia);
+
+// Gaia Ops and Gaia-Dark Ops: the same look as Gaia and Gaia-Dark; their
+// dashboard adds the operator cards (ASICs, pool timing, tuner).
+$nb-themes: nb-register-theme((), gaia-ops, gaia);
+$nb-themes: nb-register-theme((), gaia-dark-ops, gaia-dark);

@@ -1,3 +1,4 @@
+import { isGaiaTheme } from '../../gaia-themes';
 import { Component, OnDestroy, OnInit, TemplateRef, inject } from '@angular/core';
 import { NbDialogService, NbMediaBreakpointsService, NbMenuService, NbSidebarService, NbThemeService } from '@nebular/theme';
 import { LayoutService } from '../../../@core/utils.ts';
@@ -31,6 +32,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
     { value: 'dark',      name: 'Dark' },
     { value: 'gaia', name: 'Gaia' },
     { value: 'gaia-dark', name: 'Gaia-Dark' },
+    { value: 'gaia-ops', name: 'Gaia Ops' },
+    { value: 'gaia-dark-ops', name: 'Gaia-Dark Ops' },
   ];
 
   currentTheme = 'cosmic';  // Default theme if none is found in localStorage
@@ -59,7 +62,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   );
 
   get isGaia(): boolean {
-    return this.currentTheme === 'gaia' || this.currentTheme === 'gaia-dark';
+    return isGaiaTheme(this.currentTheme);
   }
 
   constructor(

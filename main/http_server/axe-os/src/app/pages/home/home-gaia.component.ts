@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
+import { Observable, catchError, map, of, shareReplay, switchMap, timer } from 'rxjs';
 
 import { ISystemV2 } from '../../models/ISystemV2';
+import { IDashboardV2, IDashboardV2Pool } from '../../models/IDashboardV2';
+import { ITuner } from '../../models/ITuner';
 import { SystemService } from '../../services/system.service';
+import { isGaiaDarkTheme } from '../../@theme/gaia-themes';
 import { HOME_CFG } from './home.cfg';
 import { HomeComponent } from './home.component';
 import { toPct } from './tiles/utils';
@@ -22,9 +25,13 @@ import { toPct } from './tiles/utils';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HomeGaiaComponent extends HomeComponent {
+  /** The Gaia Ops themes: the same dashboard with the operator cards. */
+  @Input() ops = false;
+
   // Theme colors are selected through Nebular, not a separate localStorage key.
   public get isGaiaDark(): boolean {
-    return this.currentThemeName === 'gaia-dark' || (!this.currentThemeName && document.body.classList.contains('nb-theme-gaia-dark'));
+    return isGaiaDarkTheme(this.currentThemeName)
+      || (!this.currentThemeName && (document.body.classList.contains('nb-theme-gaia-dark') || document.body.classList.contains('nb-theme-gaia-dark-ops')));
   }
 
   protected override get hashrateColor(): string {
@@ -47,6 +54,91 @@ export class HomeGaiaComponent extends HomeComponent {
 
   // Wi-Fi details, device model and firmware version for the uptime card and footer
   public sysInfo$: Observable<ISystemV2> = this.sysService.getSystemV2();
+
+  // ── Gaia Ops: the operator cards ───────────────────────────────────────────
+  // Subscribed through the async pipe inside *ngIf="ops", so Gaia and
+  // Gaia-Dark make none of these requests.
+
+  /** What the tuner does (its moves take minutes: every 10 s is plenty). */
+  public readonly tuner$: Observable<ITuner | null> = timer(0, 10000).pipe(
+    switchMap(() => this.sysService.getTuner().pipe(catchError(() => of(null)))),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /** The saved trims and core voltage (for the chips' clocks while the
+   * tuner is off). */
+  public readonly savedAsic$: Observable<SavedAsic | null> = timer(0, 30000).pipe(
+    switchMap(() => this.sysService.getSettingsV2().pipe(
+      map(st => ({ trims: st.chipTrims ?? [], coreVoltage: st.coreVoltage })),
+      catchError(() => of(null)),
+    )),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /** One entry per detected chip, in chain order. */
+  public chipViews(info: IDashboardV2, tuner: ITuner | null, saved: SavedAsic | null): ChipView[] {
+    const p = info.performance;
+    const count = Math.max(0, Math.min(p.chipsDetected ?? p.asicCount, p.asicCount));
+    const tuning = !!tuner && tuner.mode !== 'manual';
+    const trims = (tuning ? tuner?.chipTrims : saved?.trims) ?? [];
+    const perMhz = (p.smallCoreCount ?? 0) / 1000;
+    const views: ChipView[] = [];
+    for (let i = 0; i < count; i++) {
+      const c = p.chips?.[i];
+      const ghs = c?.hashRate ?? 0;
+      const err = c?.errorHashRate ?? 0;
+      const trim = trims[i] ?? 0;
+      const mhz = p.frequency + trim;
+      const expected = mhz * perMhz;
+      const ratio = expected > 0 ? ghs / expected : 0;
+      const errPct = ghs + err > 0 ? (err / (ghs + err)) * 100 : 0;
+      const temp = info.thermal.asicTemps?.[i];
+      // the tuner's limits: under 97 % of its clock's hashrate a chip loses
+      // cores; under 92 % it is unstable
+      const level: ChipView['level'] =
+        ratio >= 0.97 && errPct < 1 ? 'ok' : ratio >= 0.92 && errPct < 2 ? 'warn' : 'crit';
+      views.push({ index: i, ghs, expected, ratio, errPct, mhz, trim, temp: temp && temp > 0 ? temp : null, level });
+    }
+    return views;
+  }
+
+  /** Arc of a chip gauge: its hashrate over what its clock should give. */
+  public chipArc(c: ChipView): string {
+    return this.gaugeArc(Math.min(c.ratio, 1) * 100, 0, 100);
+  }
+
+  public trackByChip(_i: number, c: ChipView): number {
+    return c.index;
+  }
+
+  /** The core voltage set (mV): the tuner's point while it runs. */
+  public coreVoltageSet(tuner: ITuner | null, saved: SavedAsic | null): number | null {
+    if (tuner && tuner.mode !== 'manual' && tuner.point) return tuner.point.coreVoltage;
+    return saved?.coreVoltage ?? null;
+  }
+
+  /** "12 s", "4 min", "1 h 5 min". */
+  public ageText(s: number | null | undefined): string {
+    if (s == null) return '—';
+    if (s < 60) return `${s} s`;
+    if (s < 3600) return `${Math.floor(s / 60)} min`;
+    return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  }
+
+  /** The coinbase check of a pool: 'off', 'wait' (nothing checked yet),
+   * 'ok' or 'fail'. */
+  public coinbaseState(poolIdx: number): 'off' | 'wait' | 'ok' | 'fail' {
+    if (this.getPoolVerifyMode(poolIdx) === 0) return 'off';
+    const color = this.getPoolVerificationColor(poolIdx);
+    if (color === null) return 'wait';
+    return color === '#f44336' ? 'fail' : 'ok';
+  }
+
+  /** The pool has any of the operator's timing. */
+  public hasTiming(pool: IDashboardV2Pool | null | undefined): boolean {
+    return !!pool && (pool.shareResponseMs != null || pool.lastShareAge != null
+      || pool.blockChangeAge != null || pool.blockLagMs != null);
+  }
 
   /**
    * stroke-dasharray for a circular gauge ring (r=42 => circumference ~263.9).
@@ -144,4 +236,26 @@ export class HomeGaiaComponent extends HomeComponent {
     const ms = HomeGaiaComponent.RANGE_MS[label];
     if (ms) { try { this.setChartWindowMs(ms); } catch { /* clamp / ignore */ } }
   }
+}
+
+/** The saved ASIC values the operator cards need. */
+export interface SavedAsic {
+  trims: number[];
+  coreVoltage: number;
+}
+
+/** One chip of the ASICs card. */
+export interface ChipView {
+  index: number;
+  /** valid hashrate and what its clock should give (GH/s) */
+  ghs: number;
+  expected: number;
+  ratio: number;
+  errPct: number;
+  /** its clock (base + trim) and the trim (MHz) */
+  mhz: number;
+  trim: number;
+  /** only chips that report a temperature (BM1368); null elsewhere */
+  temp: number | null;
+  level: 'ok' | 'warn' | 'crit';
 }

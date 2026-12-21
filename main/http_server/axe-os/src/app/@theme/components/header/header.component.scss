@@ -184,7 +184,9 @@
 }
 
 :host-context(.nb-theme-gaia),
-:host-context(.nb-theme-gaia-dark) {
+:host-context(.nb-theme-gaia-ops),
+:host-context(.nb-theme-gaia-dark),
+:host-context(.nb-theme-gaia-dark-ops) {
   /* Fill the header and vertically centre EVERYTHING (logo, hamburger and the
      right-side controls) on the header's real centre line. Without this the host
      only grows to the tallest control (the select), leaving the logo aligned to
@@ -302,7 +304,8 @@
   }
 }
 
-:host-context(.nb-theme-gaia-dark) .header-series__brand .header-series__os {
+:host-context(.nb-theme-gaia-dark) .header-series__brand .header-series__os,
+:host-context(.nb-theme-gaia-dark-ops) .header-series__brand .header-series__os {
   color: #2f81f7;
 }
 

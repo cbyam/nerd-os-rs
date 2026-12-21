@@ -53,6 +53,11 @@
           <ng-container *ngIf="expectedHashRate$ | async as exp">
             <span class="nerd-stat__sub nerd-stat__sub--accent">{{ exp | hashValue | number: (exp < 1000 ? '1.0-0' : '1.2-2') }} {{ exp | hashUnit: ('UNITS.HASHRATE' | translate) }} {{ 'HOME.EXPECTED' | translate }}</span>
           </ng-container>
+          <!-- Gaia Ops: the 1 h and 24 h averages -->
+          <span *ngIf="ops" class="nerd-stat__sub nerd-ops-avg">
+            {{ 'OPS.AVG_1H' | translate }} {{ info.performance.hashRate1h | hashValue | number:'1.2-2' }} {{ info.performance.hashRate1h | hashUnit: ('UNITS.HASHRATE' | translate) }}
+            · {{ 'OPS.AVG_24H' | translate }} {{ info.performance.hashRate1d | hashValue | number:'1.2-2' }} {{ info.performance.hashRate1d | hashUnit: ('UNITS.HASHRATE' | translate) }}
+          </span>
         </div>
 
         <!-- 2) Shares -->
@@ -270,6 +275,31 @@
               <span class="nerd-pool__stat-label">Alloc</span>
             </div>
           </div>
+          <!-- Gaia Ops: how fast the pool works, and its coinbase check -->
+          <div class="nerd-pool__stats nerd-pool__ops" *ngIf="ops && pool?.connected && !pool?.verifyBlocked">
+            <div class="nerd-pool__stat" *ngIf="pool?.shareResponseMs != null"
+                 [attr.title]="pool?.shareResponseLastMs != null ? (('OPS.LATEST' | translate) + ': ' + (pool.shareResponseLastMs | number:'1.0-0') + ' ms') : null">
+              <span class="nerd-pool__stat-value">{{ pool?.shareResponseMs != null ? (pool.shareResponseMs | number:'1.0-0') : '—' }}<span class="u" *ngIf="pool?.shareResponseMs != null">ms</span></span>
+              <span class="nerd-pool__stat-label">{{ 'OPS.SHARE_RESPONSE' | translate }}</span>
+            </div>
+            <div class="nerd-pool__stat">
+              <span class="nerd-pool__stat-value">{{ ageText(pool?.lastShareAge) }}</span>
+              <span class="nerd-pool__stat-label">{{ 'OPS.LAST_SHARE' | translate }}</span>
+            </div>
+            <div class="nerd-pool__stat">
+              <span class="nerd-pool__stat-value">{{ ageText(pool?.blockChangeAge) }}</span>
+              <span class="nerd-pool__stat-label">{{ 'OPS.NEW_BLOCK' | translate }}</span>
+            </div>
+            <div class="nerd-pool__stat" *ngIf="pool?.blockLagMs != null"
+                 [attr.title]="('OPS.LAG_HINT' | translate) + (pool?.blockLagLastMs != null ? (' · ' + ('OPS.LATEST' | translate) + ': ' + (pool.blockLagLastMs | number:'1.0-0') + ' ms') : '')">
+              <span class="nerd-pool__stat-value">{{ pool.blockLagMs | number:'1.0-0' }}<span class="u">ms</span></span>
+              <span class="nerd-pool__stat-label">{{ 'OPS.BLOCK_LAG' | translate }}</span>
+            </div>
+            <div class="nerd-pool__stat" *ngIf="coinbaseState(getVerifyPoolIdx(idx, fallback)) as cb">
+              <span class="nerd-pool__stat-value nerd-ops-cb" [ngClass]="'is-' + cb">{{ ('OPS.COINBASE_' + (cb | uppercase)) | translate }}</span>
+              <span class="nerd-pool__stat-label">{{ 'OPS.COINBASE' | translate }}</span>
+            </div>
+          </div>
           <ng-template #poolDown>
             <ng-container *ngIf="pool?.verifyBlocked; else notConnected">
               <div class="nerd-pool__down-msg">{{ 'HOME.VERIFY_BLOCKED' | translate }}</div>
@@ -387,6 +417,48 @@
         </div>
 
       </div>
+
+      <!-- Gaia Ops: every detected chip, a gauge each (1 to 12 chips: the grid wraps) -->
+      <ng-container *ngIf="ops">
+        <ng-container *ngIf="{ t: tuner$ | async, s: savedAsic$ | async } as ctx">
+          <div class="nerd-gauge-card nerd-asics">
+            <div class="nerd-asics__head">
+              <span class="nerd-gauge-card__title nerd-asics__title">{{ 'OPS.ASICS' | translate }}</span>
+              <span class="nerd-asics__fact" [class.is-bad]="(info.performance.chipsDetected ?? info.performance.asicCount) < info.performance.asicCount">
+                {{ info.performance.chipsDetected ?? info.performance.asicCount }}/{{ info.performance.asicCount }} {{ 'OPS.DETECTED' | translate }}
+              </span>
+              <span class="nerd-asics__fact" *ngIf="coreVoltageSet(ctx.t, ctx.s) as set">
+                {{ 'OPS.CORE' | translate }} {{ set }} mV {{ 'OPS.SET' | translate }} · {{ info.power.coreVoltageActual * 1000 | number:'1.0-0' }} mV {{ 'OPS.MEASURED' | translate }}
+              </span>
+              <span class="nerd-asics__fact">{{ 'OPS.BOARD' | translate }} {{ maxAsicTemp(info) | number:'1.1-1' }} °C</span>
+              <a class="nerd-asics__tuner" *ngIf="ctx.t as t" routerLink="/pages/settings" [queryParams]="{ section: 'asic' }">
+                <nb-icon icon="options-2-outline"></nb-icon>
+                {{ 'TUNER.MODE_' + (t.mode | uppercase) | translate }}<ng-container *ngIf="t.mode !== 'manual' && t.phase"> · {{ 'TUNER.PHASE.' + t.phase.replace(' ', '_').toUpperCase() | translate }}<ng-container *ngIf="t.locked"> · {{ 'TUNER.LOCKED' | translate }} {{ t.locked.frequency | number:'1.0-1' }} MHz / {{ t.locked.coreVoltage }} mV</ng-container></ng-container>
+              </a>
+            </div>
+            <div class="nerd-gauge-card__grid nerd-asics__grid">
+              <div *ngFor="let c of chipViews(info, ctx.t, ctx.s); trackBy: trackByChip" class="nerd-gauge nerd-asic" [ngClass]="'is-' + c.level"
+                   [attr.title]="('OPS.EXPECTED' | translate) + ' ' + (c.expected | number:'1.0-0') + ' GH/s'">
+                <div class="nerd-gauge__ring">
+                  <svg class="nerd-gauge__svg" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="nerd-gauge__track" cx="50" cy="50" r="42" />
+                    <circle class="nerd-gauge__bar" cx="50" cy="50" r="42" [style.stroke-dasharray]="chipArc(c)" />
+                  </svg>
+                  <div class="nerd-gauge__center">
+                    <span class="nerd-gauge__value">{{ c.ghs | number:'1.0-0' }}</span>
+                    <span class="nerd-gauge__unit">GH/s</span>
+                  </div>
+                </div>
+                <span class="nerd-gauge__label">ASIC {{ c.index + 1 }}</span>
+                <span class="nerd-asic__line">{{ c.mhz | number:'1.0-1' }} MHz<span *ngIf="c.trim" class="nerd-asic__trim"> ({{ c.trim > 0 ? '+' : '' }}{{ c.trim }})</span></span>
+                <span class="nerd-asic__line">{{ 'OPS.CORES' | translate }} {{ c.ratio * 100 | number:'1.1-1' }} %</span>
+                <span class="nerd-asic__line" [class.is-bad]="c.errPct >= 1">{{ 'OPS.ERRORS' | translate }} {{ c.errPct | number:'1.2-2' }} %</span>
+                <span class="nerd-asic__line" *ngIf="c.temp != null">{{ c.temp | number:'1.1-1' }} °C</span>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </ng-container>
 
       <!-- Power Usage + Heat (new row under pools) -->
 

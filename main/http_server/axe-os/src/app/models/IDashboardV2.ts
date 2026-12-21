@@ -23,7 +23,16 @@ export interface IDashboardV2Performance {
     sharesRejected: number;
     frequency: number;
     asicCount: number;
+    /** chips that answered at boot (older firmware: absent) */
+    chipsDetected?: number;
     smallCoreCount: number;
+    /** per chip in chain order (asicCount entries), GH/s */
+    chips?: IDashboardV2Chip[];
+}
+
+export interface IDashboardV2Chip {
+    hashRate: number;
+    errorHashRate: number;
 }
 
 export interface IDashboardV2Power {
@@ -72,6 +81,13 @@ export interface IDashboardV2Pool {
     poolDifficulty: number;
     networkDifficulty?: number;
     poolDiffErr?: boolean;
+    /** pool timing (each absent until measured) */
+    shareResponseMs?: number;
+    shareResponseLastMs?: number;
+    lastShareAge?: number;    // s
+    blockChangeAge?: number;  // s
+    blockLagMs?: number;      // vs the other pool (dual pool mode)
+    blockLagLastMs?: number;
 }
 
 export interface IDashboardV2Stratum {
