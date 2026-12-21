@@ -12,6 +12,10 @@
 //! settings is created and marked active; a list emptied by the user stays
 //! empty.
 //!
+//! A profile may hold the tuner's mode (`tuneMode`). One that sets a
+//! frequency or voltage without it switches the tuner to `manual`: picking
+//! numbers means running them, not having the tuner override them.
+//!
 //! Applying needs no OTP: it only selects one of the stored profiles.
 //! Changing the profiles needs OTP like any other setting.
 
@@ -30,7 +34,7 @@ pub const MAX_NAME: usize = 32;
 pub const MAX_BLOB: usize = 2048;
 
 /// The settings a profile may hold (`PATCH /api/v2/settings` names).
-pub const KEYS: [&str; 3] = ["frequency", "coreVoltage", "fans"];
+pub const KEYS: [&str; 4] = ["frequency", "coreVoltage", "tuneMode", "fans"];
 /// The members of a fan channel, and of its `pid` object.
 const FAN_KEYS: [&str; 4] = ["mode", "manualSpeed", "minSpeed", "overheatTemp"];
 const PID_KEYS: [&str; 4] = ["targetTemp", "p", "i", "d"];
@@ -135,6 +139,7 @@ pub fn settings(v: &Json) -> Option<Json> {
     for (k, v) in pick(v, &KEYS) {
         let v = match k.as_slice() {
             b"frequency" | b"coreVoltage" => is_uint(&v, 1, 0xffff).then_some(v)?,
+            b"tuneMode" => crate::http::settings::tune_mode(&v).map(|_| v)?,
             _ => {
                 let fans = v.as_array()?;
                 if fans.len() > 2 {
@@ -387,6 +392,11 @@ pub fn apply(id: usize, s: &mut impl crate::config::settings_apply::Store) -> Op
     for w in crate::http::v2::settings::settings_v2(&p.settings) {
         crate::config::settings_apply::apply(&w, &mut applied, pid_use_max, s);
     }
+    let sets_point =
+        !p.settings.get("frequency").is_null() || !p.settings.get("coreVoltage").is_null();
+    if p.settings.get("tuneMode").is_null() && sets_point {
+        s.set_u16(b"tune_mode", u16::from(crate::tune::Mode::Manual.code()));
+    }
     s.set_u16(ACTIVE_KEY, id as u16);
     log!(
         Info,
@@ -584,6 +594,8 @@ mod tests {
             r#"{"fans":[{"manualSpeed":101}]}"#,
             r#"{"fans":[{"pid":{"p":"x"}}]}"#,
             r#"{"fans":[{"mode":4}]}"#,
+            r#"{"tuneMode":"turbo"}"#,
+            r#"{"tuneMode":2}"#,
             "[]",
         ] {
             assert_eq!(
@@ -661,11 +673,56 @@ mod tests {
         assert!(
             r.0.iter().any(|w| w.ends_with("=600")) && r.0.iter().any(|w| w.ends_with("=1120"))
         );
+        // numbers without a tuner mode: the tuner stops overriding them
+        assert!(r.0.iter().any(|w| w == "tune_mode=0"), "{:?}", r.0);
         assert!(apply(2, &mut Rec::default()).is_none());
         let doc = to_json(&list_only(), Some(0)).serialize();
         assert!(String::from_utf8(doc)
             .unwrap()
             .starts_with(r#"{"max":5,"active":0,"profiles":[{"id":0,"name":"Normal""#));
+        assert!(store(vec![]));
+    }
+
+    #[test]
+    fn a_profile_holds_the_tuner_mode() {
+        let _g = crate::config::tests::LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let list = parse_patch(
+            br#"{"profiles":[{"name":"Night","settings":{"tuneMode":"eco","fans":[{"mode":2,"pid":{"targetTemp":60}}]}},
+                {"name":"Day","settings":{"tuneMode":"max","frequency":700,"coreVoltage":1200}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            list[0].settings.get("tuneMode").as_cstr(),
+            Some(&b"eco"[..])
+        );
+        assert_eq!(parse_stored(&serialize(&list)), list);
+        assert!(store(list));
+        let mut r = Rec::default();
+        apply(0, &mut r);
+        assert_eq!(
+            r.0.iter()
+                .filter(|w| w.starts_with("tune_mode="))
+                .collect::<Vec<_>>(),
+            ["tune_mode=2"]
+        );
+        // its own mode wins over the numbers it also holds
+        let mut r = Rec::default();
+        apply(1, &mut r);
+        assert_eq!(
+            r.0.iter()
+                .filter(|w| w.starts_with("tune_mode="))
+                .collect::<Vec<_>>(),
+            ["tune_mode=3"]
+        );
+        // the settings document's mode goes into a profile made from it
+        let doc = ajson::deserialize(br#"{"frequency":600,"coreVoltage":1200,"tuneMode":"eco"}"#)
+            .unwrap();
+        assert_eq!(
+            from_settings(&doc).unwrap().get("tuneMode").as_cstr(),
+            Some(&b"eco"[..])
+        );
         assert!(store(vec![]));
     }
 

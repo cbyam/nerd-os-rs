@@ -69,6 +69,9 @@ and a comparison with the C firmware (the init log, `/api/system/info`):
   PID holds the chips at 65 °C (it stopped at its first step before the
   tuner knew the PID target); its end, and Default, have not run on
   hardware.
+- **Applying a profile with a tuner mode** (or one with numbers and no
+  mode, which sets the tuner to manual): host tests only. Storing such a
+  profile and refusing an unknown mode were checked on a NerdQAxe++ rev7.
 - **The tuner on the Nexus S1**, and on boards without a VR temperature
   sensor (it reads 0 °C there and is treated as no limit).
 

@@ -508,7 +508,10 @@ Settings a profile may hold (names as in `PATCH /api/v2/settings`; other members
 |---|---|---|
 | `frequency` | number | ASIC frequency in MHz (> 0) |
 | `coreVoltage` | number | core voltage in mV (> 0) |
+| `tuneMode` | string | `manual`, `default`, `eco` or `max` (see [Tuner](#tuner)) |
 | `fans` | array | up to 2 channels: `mode`, `manualSpeed`, `minSpeed`, `overheatTemp`, `pid` (`targetTemp`, `p`, `i`, `d`) |
+
+A profile with `frequency` or `coreVoltage` but no `tuneMode` sets the tuner to `manual` when applied: picking numbers means running them. One with `tuneMode` applies that mode, so profiles switch between e.g. Eco at night and Max with a solar surplus.
 
 #### `GET /api/v2/profiles`
 
