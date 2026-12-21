@@ -8,4 +8,4 @@ docker run --rm -it -v /dev:/dev --privileged \
     -e BOARD="${BOARD:-NERDQAXEPLUS2}" -e SDKCONFIG_DEFAULTS \
     -v esp-idf-builder-rust-cargo:/opt/rust/cargo/registry \
     -v "$rpath/..":/home/builder/project \
-    "${IMAGE:-shufps/esp-idf-builder-rs:5.3.6}" /bin/bash
+    "${IMAGE:-esp-idf-builder-rs:5.3.6-rust1.100}" /bin/bash

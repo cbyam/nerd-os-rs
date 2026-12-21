@@ -25,14 +25,14 @@ RUN pip3 install bitaxetool && \
 
 # Installed to /opt/rust so it works for both the builder user and --user root (CI).
 # The scripts mount a named volume on /opt/rust/cargo/registry to cache crates.
-ARG ESPUP_VERSION=0.12.2
-ARG ESP_RUST_VERSION=1.80.0.0
+ARG ESPUP_VERSION=0.19.0
+ARG ESP_RUST_VERSION=1.100.0.0
 ENV RUSTUP_HOME=/opt/rust/rustup \
     CARGO_HOME=/opt/rust/cargo \
     PATH=/opt/rust/cargo/bin:$PATH
 RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none && \
     curl -sSfL -o /usr/local/bin/espup \
-        https://github.com/esp-rs/espup/releases/download/v${ESPUP_VERSION}/espup-x86_64-unknown-linux-gnu && \
+        https://github.com/esp-rs/espup/releases/download/v${ESPUP_VERSION}/espup-$(uname -m)-unknown-linux-gnu && \
     chmod +x /usr/local/bin/espup && \
     espup install --targets esp32s3 --toolchain-version ${ESP_RUST_VERSION} \
         --export-file /opt/rust/export-esp.sh && \

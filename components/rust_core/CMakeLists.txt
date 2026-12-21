@@ -22,11 +22,15 @@ set(RUST_LIB "${CARGO_TARGET_DIR}/${RUST_TARGET}/release/librust_core.a")
 # PC and backtrace, which idf.py monitor resolves to the Rust source line.
 # -DRUST_CORE_PANIC_MESSAGES=ON also prints Rust's panic message, but costs
 # about 60 KB of flash for std's formatting and backtrace code.
+# Since Rust 1.100 (esp 1.100.0.0) "immediate abort" is a panic strategy of
+# its own, no longer a build-std feature of core.
 option(RUST_CORE_PANIC_MESSAGES "Keep Rust panic messages (~60 KB flash)" OFF)
 if(RUST_CORE_PANIC_MESSAGES)
-    set(BUILD_STD_FEATURES "")
+    set(RUST_PANIC_STRATEGY "abort")
+    set(RUST_PANIC "")
 else()
-    set(BUILD_STD_FEATURES "panic_immediate_abort")
+    set(RUST_PANIC_STRATEGY "immediate-abort")
+    set(RUST_PANIC "-Zpanic-immediate-abort")
 endif()
 
 # GET /api/debug/screen (the display as BMP), for development only
@@ -43,9 +47,10 @@ idf_build_get_property(RUST_CORE_SDKCONFIG SDKCONFIG)
 # cargo tracks its own dependencies, so run it on every build and let it decide.
 add_custom_target(rust_core_cargo
     COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${CARGO_TARGET_DIR} RUST_CORE_SDKCONFIG=${RUST_CORE_SDKCONFIG}
+            CARGO_PROFILE_RELEASE_PANIC=${RUST_PANIC_STRATEGY}
             RUST_CORE_COMPILE_COMMANDS=${CMAKE_BINARY_DIR}/compile_commands.json
             ${CARGO} build --release --locked --target ${RUST_TARGET} ${RUST_FEATURES}
-            -Zbuild-std=std,panic_abort -Zbuild-std-features=${BUILD_STD_FEATURES}
+            -Zbuild-std=std,panic_abort ${RUST_PANIC}
     WORKING_DIRECTORY ${COMPONENT_DIR}
     BYPRODUCTS ${RUST_LIB}
     USES_TERMINAL

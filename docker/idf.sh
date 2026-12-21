@@ -9,4 +9,4 @@ docker run --rm $tty -v /dev:/dev --privileged \
     -e BOARD="${BOARD:-NERDQAXEPLUS2}" -e SDKCONFIG_DEFAULTS \
     -v esp-idf-builder-rust-cargo:/opt/rust/cargo/registry \
     -v "$rpath/..":/home/builder/project \
-    "${IMAGE:-shufps/esp-idf-builder-rs:5.3.6}" idf.py "$@"
+    "${IMAGE:-esp-idf-builder-rs:5.3.6-rust1.100}" idf.py "$@"

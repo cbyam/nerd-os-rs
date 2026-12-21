@@ -7,4 +7,4 @@ tty=""; [ -t 0 ] && tty="-it"
 
 docker run --rm $tty -v /dev:/dev --privileged \
     -v "$rpath/..":/home/builder/project \
-    "${IMAGE:-shufps/esp-idf-builder-rs:5.3.6}" bitaxetool "$@"
+    "${IMAGE:-esp-idf-builder-rs:5.3.6-rust1.100}" bitaxetool "$@"

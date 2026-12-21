@@ -5,4 +5,4 @@
 rpath="$( dirname "$( readlink -f "$0" )" )"
 cd "$rpath"
 
-docker build -t "${IMAGE:-shufps/esp-idf-builder-rs:5.3.6}" .
+docker build -t "${IMAGE:-esp-idf-builder-rs:5.3.6-rust1.100}" .
